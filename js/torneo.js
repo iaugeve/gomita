@@ -5,16 +5,19 @@
 //   { eq: 'e1' }  un equipo que todavía no ha jugado
 //   { de: 'p3' }  el ganador de otro partido
 //   { pd: 'a' }   el perdedor de la semifinal a o b (solo el juego por el tercer lugar)
+//   { pos: 1 }    el 1.º de la tabla, en un torneo con ronda clasificatoria
 // Nivel 0 es la final, 1 las semifinales, 2 los cuartos, y así.
+// Los juegos de la clasificatoria llevan `grupo: true`: no son parte del árbol, llenan la tabla de posiciones().
 
-export const REGLAS = { jugadores: 4, innings: 5, outs: 3, nocaut: 13, oro: false, tercero: false };
+export const REGLAS = { jugadores: 4, innings: 3, outs: 3, nocaut: 10, desde: 2, minutos: 50, oro: false, tercero: false };
+export const FORFAIT = 7; // marcador oficial: 7 a 0
 export const MAX_EQUIPOS = 32;
 export const COLORES = ['#e4572e', '#17a398', '#f2b705', '#3d6fd9', '#a23bd1', '#58a618', '#e63976', '#0f8b8d',
   '#ff8c1a', '#6a4c93', '#8c5a2b', '#2fb5e0', '#c1121f', '#4d7c0f', '#d977c8', '#64748b'];
 
 export const vacio = () => ({
-  v: 1, rev: 0, nombre: '', lugar: '', fecha: '', fase: 'sin', reglas: { ...REGLAS }, normas: [],
-  cerrado: false, equipos: [], partidos: {}, raiz: null, tercero: null, seq: 0,
+  v: 1, rev: 0, nombre: '', lugar: '', fecha: '', fase: 'sin', reglas: { ...REGLAS }, normas: [], creditos: [],
+  cerrado: false, equipos: [], partidos: {}, raiz: null, tercero: null, desempate: [], seq: 0,
 });
 
 export const otro = (lado) => (lado === 'a' ? 'b' : 'a');
@@ -31,6 +34,7 @@ export const equipo = (e, id) => e.equipos.find((x) => x.id === id) || null;
 export function equipoEn(e, puesto) {
   if (!puesto) return null;
   if (puesto.eq) return puesto.eq;
+  if (puesto.pos) { const f = posiciones(e).filas[puesto.pos - 1]; return f?.firme ? f.id : null; }
   const id = puesto.de || e.partidos[e.raiz]?.[puesto.pd]?.de;
   const p = e.partidos[id];
   if (!p?.gan) return null;
@@ -39,6 +43,11 @@ export function equipoEn(e, puesto) {
 
 export const equiposDe = (e, p) => ({ a: equipoEn(e, p.a), b: equipoEn(e, p.b) });
 export const empezado = (p) => p.est !== 'pend';
+
+/** ¿El torneo tiene ronda clasificatoria con tabla? */
+export const conTabla = (e) => Object.values(e.partidos).some((p) => p.grupo);
+/** Un forfait tiene marcador aunque no se haya jugado. */
+export const hayMarcador = (p) => Boolean(p.ent || p.como === 'wo');
 
 /** El tercer lugar solo existe si las dos semifinales son partidos de verdad. */
 export const hayTercero = (e) => Boolean(e.tercero && e.partidos[e.raiz]?.a.de && e.partidos[e.raiz]?.b.de);
@@ -66,6 +75,7 @@ export function nombreRonda(e, nivel, n = niveles(e)) {
 }
 
 export function totales(p) {
+  if (p.como === 'wo') return { a: p.gan === 'a' ? FORFAIT : 0, b: p.gan === 'b' ? FORFAIT : 0 };
   const suma = (l) => (p.ent?.[l] || []).reduce((s, c) => s + (c || 0), 0);
   return { a: suma('a'), b: suma('b') };
 }
@@ -83,22 +93,22 @@ export function veredicto(p, r) {
   if (p.outs >= r.outs) return { gan, como: 'final' };
   if (p.mitad === 1 && p.inn >= r.innings && gan === seg) return { gan, como: 'terreno' };
   if (r.nocaut > 0) {
-    // Solo cuenta si el que pierde ya completó su turno al bate como respuesta.
-    const hasta = gan === seg && p.mitad === 1 ? p.inn : p.inn - 1;
-    const aFavor = gan === seg ? t[gan] : p.ent[gan].slice(0, hasta).reduce((s, c) => s + c, 0);
-    if (hasta >= 1 && aFavor - t[otro(gan)] >= r.nocaut) return { gan, como: 'nocaut' };
+    // Solo cuentan innings completos, para los dos equipos: las carreras de más también pesan en la tabla.
+    const hasta = p.inn - 1;
+    const aFavor = p.ent[gan].slice(0, hasta).reduce((s, c) => s + c, 0);
+    if (hasta >= Math.max(1, r.desde || 1) && aFavor - t[otro(gan)] >= r.nocaut) return { gan, como: 'nocaut' };
   }
   return null;
 }
 
 export const COMO = {
   final: 'Juego completo', terreno: 'Lo dejó en el terreno', nocaut: 'Por nocaut',
-  wo: 'Por forfait', parecita: 'En La Parecita', acordado: 'Terminado antes de tiempo',
+  wo: 'Por forfait', tiempo: 'Por límite de tiempo', acordado: 'Terminado antes de tiempo',
 };
 
-/** Partidos que reciben al ganador (o al perdedor) de otro. */
+/** Partidos que reciben al ganador (o al perdedor) de otro. De la clasificatoria dependen los que salen de la tabla. */
 function dependientes(e, id) {
-  const lista = Object.values(e.partidos).filter((p) => p.a.de === id || p.b.de === id);
+  const lista = Object.values(e.partidos).filter((p) => (e.partidos[id].grupo ? p.a.pos || p.b.pos : p.a.de === id || p.b.de === id));
   if (hayTercero(e) && (e.partidos[e.raiz].a.de === id || e.partidos[e.raiz].b.de === id)) lista.push(e.partidos[e.tercero]);
   return lista;
 }
@@ -106,20 +116,59 @@ function dependientes(e, id) {
 /** Partidos visibles, cada uno con su nivel, ronda y equipos resueltos. */
 export function listaPartidos(e) {
   const n = niveles(e);
-  return Object.keys(n).map((id) => {
+  const primera = Math.max(...Object.values(n)) + 1;
+  return [...Object.keys(e.partidos).filter((id) => e.partidos[id].grupo), ...Object.keys(n)].map((id) => {
     const p = e.partidos[id];
-    return { p, id, nivel: n[id], ronda: nombreRonda(e, n[id], n), eq: equiposDe(e, p) };
+    return { p, id, nivel: p.grupo ? primera : n[id], ronda: p.grupo ? 'Clasificatoria' : nombreRonda(e, n[id], n), eq: equiposDe(e, p) };
   });
 }
 
-/** Partidos listos para jugarse, en el orden recomendado: primera ronda antes, y luego quien más ha descansado. */
+/** Partidos listos para jugarse, en orden: primera ronda antes, y luego quien más ha descansado. Con tabla manda el calendario. */
 export function cola(e) {
   const ultimo = {};
   const lista = listaPartidos(e);
   for (const { p, eq } of lista) if (p.fin) for (const id of [eq.a, eq.b]) ultimo[id] = Math.max(ultimo[id] || 0, p.fin);
-  const descanso = (x) => Math.max(ultimo[x.eq.a] || 0, ultimo[x.eq.b] || 0);
+  const descanso = conTabla(e) ? () => 0 : (x) => Math.max(ultimo[x.eq.a] || 0, ultimo[x.eq.b] || 0);
   return lista.filter((x) => x.p.est === 'pend' && x.eq.a && x.eq.b)
     .sort((x, y) => y.nivel - x.nivel || descanso(x) - descanso(y) || x.p.n - y.p.n);
+}
+
+/**
+ * Tabla de la clasificatoria. Ordena por juegos ganados, diferencia de carreras y carreras anotadas.
+ * Si dos equipos quedan iguales en las tres cosas decide la mesa técnica, y su decisión queda en `desempate`.
+ * `firme`: ya se sabe quién ocupa ese puesto. `fuera`: ya no puede clasificar. `empate`: el primer empate total que falta resolver para armar las semifinales.
+ */
+export function posiciones(e) {
+  const filas = Object.fromEntries(e.equipos.map((x) => [x.id, { id: x.id, jj: 0, jg: 0, jp: 0, ca: 0, cp: 0, dif: 0 }]));
+  let faltan = 0, pases = 0;
+  for (const p of Object.values(e.partidos)) {
+    if (!p.grupo) { pases = Math.max(pases, p.a.pos || 0, p.b.pos || 0); continue; }
+    if (p.est !== 'fin') { faltan++; continue; }
+    const t = totales(p);
+    for (const l of ['a', 'b']) {
+      const f = filas[p[l].eq];
+      f.jj++; f[p.gan === l ? 'jg' : 'jp']++;
+      f.ca += t[l]; f.cp += t[otro(l)]; f.dif = f.ca - f.cp;
+    }
+  }
+  const sinDecidir = MAX_EQUIPOS;
+  const mesa = (f) => { const i = (e.desempate || []).indexOf(f.id); return i < 0 ? sinDecidir : i; };
+  const lista = Object.values(filas).sort((x, y) => y.jg - x.jg || y.dif - x.dif || y.ca - x.ca || mesa(x) - mesa(y));
+  const iguales = (f) => lista.filter((x) => x.jg === f.jg && x.dif === f.dif && x.ca === f.ca && mesa(x) === sinDecidir);
+  lista.forEach((f, i) => {
+    f.pos = i + 1;
+    const grupo = iguales(f); // en orden: el primero es el mejor puesto al que todavía puede aspirar
+    f.firme = !faltan && (mesa(f) < sinDecidir || grupo.length === 1);
+    f.fuera = !faltan && (f.firme ? f.pos : grupo[0].pos) > pases;
+  });
+  const duda = !faltan && lista.find((f) => f.pos <= pases && !f.firme);
+  return { filas: lista, faltan, pases, empate: duda ? { pos: duda.pos, ids: iguales(duda).map((f) => f.id) } : null };
+}
+
+/** La mesa técnica decide un empate total: `id` se queda con el puesto en disputa. */
+export function desempatar(e0, id) {
+  if (!posiciones(e0).empate?.ids.includes(id)) falla('Ese equipo no está en el empate.');
+  return { ...copia(e0), desempate: [...(e0.desempate || []), id] };
 }
 
 /** Récord de cada equipo y hasta dónde llegó. */
@@ -134,11 +183,17 @@ export function tabla(e) {
       if (p.gan === l) f.jg++; else f.jp++;
       if (id === e.raiz) f.estado = p.gan === l ? 'campeon' : 'subcampeon';
       else if (id === e.tercero) f.estado = p.gan === l ? 'tercero' : 'cuarto';
-      else if (p.gan !== l && !(nivel === 1 && hayTercero(e))) { f.estado = 'eliminado'; f.ronda = ronda; f.nivel = nivel; }
+      else if (p.gan !== l && !p.grupo && !(nivel === 1 && hayTercero(e))) { f.estado = 'eliminado'; f.ronda = ronda; f.nivel = nivel; }
+    }
+  }
+  if (conTabla(e)) {
+    for (const { id, pos, fuera } of posiciones(e).filas) {
+      filas[id].pos = pos;
+      if (fuera) Object.assign(filas[id], { estado: 'eliminado', ronda: 'Clasificatoria', nivel: 2 });
     }
   }
   const peso = { campeon: 0, subcampeon: 1, tercero: 2, cuarto: 3, activo: 4, eliminado: 5 };
-  return Object.values(filas).sort((x, y) => peso[x.estado] - peso[y.estado] || x.nivel - y.nivel || y.jg - x.jg || (y.cf - y.cc) - (x.cf - x.cc));
+  return Object.values(filas).sort((x, y) => peso[x.estado] - peso[y.estado] || x.nivel - y.nivel || (x.pos - y.pos) || y.jg - x.jg || (y.cf - y.cc) - (x.cf - x.cc));
 }
 
 /* ---------- Inscripción tardía ---------- */
@@ -156,6 +211,7 @@ export function inscripcion(e) {
   const no = (motivo) => ({ abierta: false, tipo: null, motivo, cupos: 0, puestos: [] });
   if (e.fase === 'sin') return no('Todavía no hay un torneo abierto.');
   if (e.fase === 'fin' || e.partidos[e.raiz]?.gan) return no('El torneo ya terminó.');
+  if (conTabla(e)) return no(`Cupo completo: el calendario ya está armado con ${e.equipos.length} equipos.`);
   if (e.cerrado) return no('El organizador cerró las inscripciones.');
   if (e.equipos.length >= MAX_EQUIPOS) return no(`La llave admite hasta ${MAX_EQUIPOS} equipos.`);
   if (e.fase === 'inscripcion') return { abierta: true, tipo: 'sorteo', motivo: 'Aún no se sortea la llave: todos entran igual.', cupos: MAX_EQUIPOS - e.equipos.length, puestos: [] };
@@ -218,18 +274,20 @@ const leerReglas = (r = {}) => ({
   innings: entero(r.innings ?? REGLAS.innings, 1, 9),
   outs: entero(r.outs ?? REGLAS.outs, 1, 4),
   nocaut: entero(r.nocaut ?? REGLAS.nocaut, 0, 50),
+  desde: entero(r.desde ?? REGLAS.desde, 1, 9),
+  minutos: entero(r.minutos ?? REGLAS.minutos, 0, 240),
   oro: Boolean(r.oro),
   tercero: Boolean(r.tercero),
 });
 
-/** Normas propias del torneo, una por línea. */
+/** Textos propios del torneo, uno por línea: las normas y los créditos. */
 const MAX_NORMAS = 30, MAX_NORMA = 400;
 const partirNormas = (t) => (Array.isArray(t) ? t : String(t ?? '').split('\n')).map((n) => limpio(n, 5000)).filter(Boolean);
-function leerNormas(t) {
+function leerNormas(t, que = 'norma') {
   const n = partirNormas(t);
-  if (n.length > MAX_NORMAS) falla(`Son ${n.length} normas y caben ${MAX_NORMAS}. Junta algunas.`);
+  if (n.length > MAX_NORMAS) falla(`Son ${n.length} ${que}s y caben ${MAX_NORMAS}. Junta algunas.`);
   const larga = n.findIndex((x) => x.length > MAX_NORMA);
-  if (larga >= 0) falla(`La norma ${larga + 1} es muy larga: pasa de ${MAX_NORMA} letras. Divídela en dos.`);
+  if (larga >= 0) falla(`La ${que} ${larga + 1} es muy larga: pasa de ${MAX_NORMA} letras. Divídela en dos.`);
   return n;
 }
 
@@ -243,12 +301,13 @@ export function crearTorneo({ nombre, lugar, fecha, reglas }) {
   return e;
 }
 
-export function ajustarTorneo(e0, { nombre, lugar, fecha, reglas, cerrado, normas }) {
+export function ajustarTorneo(e0, { nombre, lugar, fecha, reglas, cerrado, normas, creditos }) {
   const e = copia(e0);
   if (nombre !== undefined) e.nombre = limpio(nombre, 60) || falla('Ponle un nombre al torneo.');
   if (lugar !== undefined) e.lugar = limpio(lugar, 60);
   if (fecha !== undefined) e.fecha = limpio(fecha, 10);
   if (normas !== undefined) e.normas = leerNormas(normas);
+  if (creditos !== undefined) e.creditos = leerNormas(creditos, 'línea');
   if (cerrado !== undefined) e.cerrado = Boolean(cerrado);
   if (reglas) {
     const r = leerReglas({ ...e.reglas, ...reglas });
@@ -310,8 +369,25 @@ function crearPartido(e, a, b) {
   return id;
 }
 
+/**
+ * Arma un torneo con tabla: una clasificatoria de calendario fijo y los 4 primeros a semifinales, 1.º contra 4.º y 2.º contra 3.º.
+ * `calendario` son parejas de equipos por su lugar en la lista, en el orden en que se juegan: [[0, 1], [2, 3]].
+ */
+export function armarCalendario(e0, calendario) {
+  if (e0.fase !== 'inscripcion') falla('Los juegos ya están armados.');
+  const e = copia(e0);
+  const eq = (i) => ({ eq: e.equipos[i].id });
+  for (const [a, b] of calendario) e.partidos[crearPartido(e, eq(a), eq(b))].grupo = true;
+  const semis = [[1, 4], [2, 3]].map(([a, b]) => crearPartido(e, { pos: a }, { pos: b }));
+  e.raiz = crearPartido(e, { de: semis[0] }, { de: semis[1] });
+  e.tercero = e.reglas.tercero ? crearPartido(e, { pd: 'a' }, { pd: 'b' }) : null;
+  e.fase = 'juego';
+  return e;
+}
+
 /** Sortea la llave completa. Los pases libres quedan todos en la primera ronda y repartidos. */
 export function sortear(e0, azar = Math.random) {
+  if (conTabla(e0)) falla('Este torneo tiene un calendario fijo: no lleva sorteo.');
   if (e0.equipos.length < 2) falla('Hacen falta al menos 2 equipos para sortear.');
   if (Object.values(e0.partidos).some(empezado)) falla('Ya hay partidos jugados: la llave no se puede volver a sortear.');
   const e = copia(e0);
@@ -342,6 +418,7 @@ export function sortear(e0, azar = Math.random) {
 }
 
 export function anularSorteo(e0) {
+  if (conTabla(e0)) falla('Este torneo tiene un calendario fijo: no lleva sorteo.');
   if (Object.values(e0.partidos).some(empezado)) falla('Ya hay partidos jugados: el sorteo no se puede anular.');
   return { ...copia(e0), partidos: {}, raiz: null, tercero: null, fase: 'inscripcion' };
 }
@@ -361,6 +438,11 @@ export function iniciar(e0, id, primero = 'a', { moneda = false, ahora = Date.no
   const p = abrirPartido(e, id, 'pend');
   const eq = equiposDe(e, p);
   if (!eq.a || !eq.b) falla('Todavía falta saber quién juega este partido.');
+  for (const otroJuego of Object.values(e.partidos)) {
+    if (otroJuego.est !== 'vivo') continue;
+    const ocupado = Object.values(equiposDe(e, otroJuego)).find((x) => x === eq.a || x === eq.b);
+    if (ocupado) falla(`${equipo(e, ocupado).nombre} todavía está en el juego ${otroJuego.n}. Termínalo primero.`);
+  }
   Object.assign(p, { est: 'vivo', prim: primero === 'b' ? 'b' : 'a', inn: 1, mitad: 0, outs: 0, ini: ahora, moneda, ent: { a: [], b: [] } });
   p.ent[p.prim][0] = 0;
   return e;
@@ -409,6 +491,9 @@ export function corregir(e0, id, { ent, inn, mitad, outs }) {
   // En un juego terminado se respeta el medio inning que no se jugó.
   const largo = p.est === 'fin' ? { a: p.ent.a.length, b: p.ent.b.length } : { [p.prim]: p.inn, [seg]: p.mitad ? p.inn : p.inn - 1 };
   const antes = JSON.stringify(p.ent);
+  const firmes = p.grupo ? dependientes(e, id).filter(empezado) : [];
+  const cruces = () => JSON.stringify(firmes.map((x) => equiposDe(e, x)));
+  const armados = cruces();
   for (const l of ['a', 'b']) p.ent[l] = Array.from({ length: largo[l] }, (_, i) => entero(ent[l]?.[i], 0, 99));
   if (p.est === 'vivo') {
     if (p.outs >= e.reglas.outs) cerrarMitad(p, e.reglas);
@@ -416,7 +501,6 @@ export function corregir(e0, id, { ent, inn, mitad, outs }) {
   }
   const t = totales(p);
   if (p.como === 'wo') return e;
-  if (p.como === 'parecita') { if (t.a !== t.b) falla('Este juego se definió en La Parecita: la pizarra debe quedar empatada.'); return e; }
   if (t.a === t.b) falla('Un juego terminado no puede quedar empatado. Reábrelo para seguir jugando.');
   const gan = t.a > t.b ? 'a' : 'b';
   if (gan !== p.gan) {
@@ -424,7 +508,15 @@ export function corregir(e0, id, { ent, inn, mitad, outs }) {
     if (gan === p.prim && p.ent[seg].length < p.ent[gan].length) falla('Con ese cambio al otro equipo le falta su turno al bate. Reábrelo para seguir jugando.');
     p.gan = gan;
   }
-  if (JSON.stringify(p.ent) !== antes) p.como = veredicto({ ...p, est: 'vivo' }, e.reglas)?.como || 'acordado';
+  if (JSON.stringify(p.ent) !== antes) {
+    p.como = veredicto({ ...p, est: 'vivo' }, e.reglas)?.como || (p.como === 'tiempo' ? 'tiempo' : 'acordado');
+    if (p.grupo) { // la mesa vuelve a decidir los empates, menos los que ya pusieron a alguien en una semifinal empezada
+      const decidido = e.desempate;
+      e.desempate = [];
+      if (cruces() !== armados) e.desempate = decidido;
+    }
+  }
+  if (cruces() !== armados) falla('Ese cambio mueve la tabla y ya empezó una semifinal.');
   return e;
 }
 
@@ -434,7 +526,7 @@ function marcarFase(e) {
   e.fase = falta ? 'juego' : 'fin';
 }
 
-/** Termina un partido. Sin opciones gana quien tenga más carreras; con { gan, como } sirve para forfait y La Parecita. */
+/** Termina un partido. Sin opciones gana quien tenga más carreras; con { gan, como: 'wo' } es un forfait. */
 export function terminar(e0, id, { gan, como } = {}, ahora = Date.now()) {
   const e = copia(e0);
   const p = abrirPartido(e, id);
@@ -446,16 +538,12 @@ export function terminar(e0, id, { gan, como } = {}, ahora = Date.now()) {
     if (!['a', 'b'].includes(gan)) falla('Elige quién gana por forfait.');
   } else {
     if (p.est !== 'vivo') falla('Ese partido no está en juego.');
-    if (como === 'parecita') {
-      if (t.a !== t.b) falla('La Parecita es solo para un juego empatado.');
-      if (!['a', 'b'].includes(gan)) falla('Elige quién ganó La Parecita.');
-    } else {
-      if (t.a === t.b) falla('Va empatado: sigue otro inning o define en La Parecita.');
-      gan = t.a > t.b ? 'a' : 'b';
-      como = veredicto(p, e.reglas)?.como || 'acordado';
-    }
+    if (t.a === t.b) falla('Va empatado: se sigue jugando hasta que haya un ganador.');
+    gan = t.a > t.b ? 'a' : 'b';
+    como = veredicto(p, e.reglas)?.como || (e.reglas.minutos && ahora - p.ini >= e.reglas.minutos * 60000 ? 'tiempo' : 'acordado');
   }
   Object.assign(p, { est: 'fin', gan, como, fin: ahora });
+  if (p.grupo) e.desempate = []; // lo que decidió la mesa valía para la tabla de antes
   marcarFase(e);
   return e;
 }
@@ -466,6 +554,7 @@ export function reabrir(e0, id) {
   if (dependientes(e, id).some(empezado)) falla('El juego siguiente ya empezó: este resultado queda firme.');
   p.est = p.ent ? 'vivo' : 'pend';
   delete p.gan; delete p.como; delete p.fin;
+  if (p.grupo) e.desempate = [];
   marcarFase(e);
   return e;
 }
@@ -506,7 +595,7 @@ export function trazado(e) {
 
 const celda = (v) => {
   let t = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; // Excel ejecutaría como fórmula un nombre que empiece así.
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`; // Excel ejecutaría como fórmula un nombre que empiece así.
   return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 const csv = (filas) => `\uFEFF${filas.map((f) => f.map(celda).join(';')).join('\r\n')}\r\n`;
@@ -524,7 +613,7 @@ export function csvPartidos(e, solo) {
     const t = totales(p);
     for (const l of ['a', 'b']) {
       filas.push([p.n, ronda, ESTADO[p.est], nombre(eq[l]), ...Array.from({ length: max }, (_, i) => p.ent?.[l][i] ?? ''),
-        p.ent ? t[l] : '', p.gan ? (p.gan === l ? 'Ganó' : 'Perdió') : '', p.como ? COMO[p.como] : '', hora(p.ini), hora(p.fin)]);
+        hayMarcador(p) ? t[l] : '', p.gan ? (p.gan === l ? 'Ganó' : 'Perdió') : '', p.como ? COMO[p.como] : '', hora(p.ini), hora(p.fin)]);
     }
   }
   return csv(filas);
@@ -536,6 +625,11 @@ export function csvEquipos(e) {
       const x = equipo(e, f.id);
       return [x.nombre, ESTADO_EQUIPO[f.estado], f.ronda, f.jj, f.jg, f.jp, f.cf, f.cc, x.tarde ? 'Sí' : 'No', x.jugadores.join(', ')];
     })]);
+}
+
+export function csvTabla(e) {
+  return csv([['Posición', 'Equipo', 'JJ', 'JG', 'JP', 'CA', 'CP', 'DIF'],
+    ...posiciones(e).filas.map((f) => [f.pos, equipo(e, f.id).nombre, f.jj, f.jg, f.jp, f.ca, f.cp, f.dif])]);
 }
 
 /** Revisa un respaldo antes de cargarlo. No confía en el archivo. */
@@ -560,19 +654,27 @@ export function validar(x) {
   if (conLlave) {
     // La llave debe ser un árbol: cada partido y cada equipo aparecen una sola vez. Un ciclo colgaría el panel.
     const vistos = new Set();
+    const grupos = ids.filter((id) => x.partidos[id].grupo);
+    for (const id of grupos) {
+      const { a, b } = x.partidos[id];
+      if (!equipo(x, a.eq) || !equipo(x, b.eq) || a.eq === b.eq) mal();
+      vistos.add(id);
+    }
     const bajar = (id) => {
       if (vistos.has(id) || !Object.hasOwn(x.partidos, id)) mal();
       vistos.add(id);
       for (const l of ['a', 'b']) {
-        const { de, eq } = x.partidos[id][l];
-        if (de) bajar(de); else if (!equipo(x, eq) || vistos.has(eq)) mal(); else vistos.add(eq);
+        const { de, eq, pos } = x.partidos[id][l];
+        if (de) bajar(de); else if (grupos.length) { if (!pos || !hasta(pos, x.equipos.length) || vistos.has(pos)) mal(); vistos.add(pos); } else if (!equipo(x, eq) || vistos.has(eq)) mal(); else vistos.add(eq);
       }
     };
     bajar(x.raiz);
     if (x.tercero) { if (!Object.hasOwn(x.partidos, x.tercero) || vistos.has(x.tercero) || x.partidos[x.tercero].a.pd !== 'a' || x.partidos[x.tercero].b.pd !== 'b') mal(); vistos.add(x.tercero); }
-    if (vistos.size !== ids.length + x.equipos.length) mal();
+    if (grupos.length ? ids.some((id) => !vistos.has(id)) : vistos.size !== ids.length + x.equipos.length) mal();
   }
-  const e = { ...vacio(), ...x, reglas: leerReglas(x.reglas), normas: partirNormas(x.normas).slice(0, MAX_NORMAS).map((n) => n.slice(0, MAX_NORMA)) };
+  const lineas = (t) => partirNormas(t).slice(0, MAX_NORMAS).map((n) => n.slice(0, MAX_NORMA));
+  const e = { ...vacio(), ...x, reglas: leerReglas(x.reglas), normas: lineas(x.normas), creditos: lineas(x.creditos) };
+  e.desempate = Array.isArray(x.desempate) ? x.desempate.filter((id) => equipo(x, id)) : [];
   if (!conLlave) Object.assign(e, { partidos: {}, raiz: null, tercero: null });
   e.tercero ||= null;
   e.seq = Math.max(0, ...[...x.equipos.map((q) => q.id), ...ids].map((id) => Number(id.slice(1))), Number.isSafeInteger(x.seq) ? x.seq : 0);

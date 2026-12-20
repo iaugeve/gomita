@@ -10,6 +10,8 @@ export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
 
 export const nombreDe = (e, id, sinDefinir = 'Por definir') => T.equipo(e, id)?.nombre || sinDefinir;
 export const bola = (e, id) => `<i class="bola" style="--c:${esc(T.equipo(e, id)?.color || 'transparent')}" aria-hidden="true"></i>`;
+export const hora = (ms) => new Date(ms).toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' });
+export const enLista = (nombres) => new Intl.ListFormat('es').format(nombres); // «A, B y C»
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 /** "Alta del 3", "Baja del 5" o lo que corresponda según el estado. */
@@ -27,9 +29,13 @@ export function outs(p, r) {
 
 /** De dónde sale un puesto que aún no tiene equipo: "Ganador del juego 3". */
 export function origen(e, puesto) {
+  if (puesto.pos) return `${puesto.pos}.º de la tabla`;
   if (puesto.pd) return `Pierde la semifinal ${puesto.pd === 'a' ? 1 : 2}`;
   return `Gana el juego ${e.partidos[puesto.de]?.n}`;
 }
+
+/** Nombre del equipo de un lado del partido o, si aún no se sabe, de dónde va a salir. */
+export const quien = (e, x, l) => (x.eq[l] ? nombreDe(e, x.eq[l]) : origen(e, x.p[l]));
 
 /** Pizarra por innings. El que batea primero va arriba, como en cualquier pizarra de béisbol. */
 export function pizarra(e, x) {
@@ -48,8 +54,8 @@ export function pizarra(e, x) {
     return `<td class="${clase}">${txt}</td>`;
   };
   const fila = (l) => `<tr class="${l === batea ? 'batea' : ''} ${p.gan === l ? 'gano' : ''}">
-    <th scope="row"><span>${bola(e, eq[l])}<b>${esc(nombreDe(e, eq[l]))}</b></span></th>
-    ${Array.from({ length: cols }, (_, i) => celda(l, i)).join('')}<td class="total">${p.ent ? t[l] : ''}</td></tr>`;
+    <th scope="row"><span>${bola(e, eq[l])}<b>${esc(quien(e, x, l))}</b></span></th>
+    ${Array.from({ length: cols }, (_, i) => celda(l, i)).join('')}<td class="total">${T.hayMarcador(p) ? t[l] : ''}</td></tr>`;
   return `<div class="pizarra" tabindex="0" role="region" aria-label="Carreras por inning"><table>
     <thead><tr><th scope="col"><span class="oculto">Equipo</span></th>${Array.from({ length: cols }, (_, i) => `<th scope="col" class="${enJuego && i === p.inn - 1 ? 'ahora' : ''}"${enJuego && i === p.inn - 1 ? ' aria-current="true"' : ''}>${i + 1}</th>`).join('')}<th scope="col" class="total"><abbr title="Carreras">C</abbr></th></tr></thead>
     <tbody>${fila(prim)}${fila(T.otro(prim))}</tbody></table></div>`;
@@ -62,6 +68,19 @@ export function mirarInning(raiz) {
   const m = z.getBoundingClientRect(), d = c.getBoundingClientRect();
   z.scrollLeft += Math.max(0, d.right + (c.nextElementSibling?.offsetWidth || 0) - m.right);
 }
+
+/** Tabla de posiciones de la clasificatoria, con las columnas de la hoja oficial. La raya separa a los que clasifican. */
+export function tabla(e, { mio = null } = {}) {
+  const { filas, pases, faltan } = T.posiciones(e);
+  const hay = filas.some((f) => f.jj); // antes del primer juego nadie va clasificando
+  const dif = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '\u2212'));
+  const cab = [['JJ', 'Juegos jugados'], ['JG', 'Juegos ganados'], ['JP', 'Juegos perdidos'], ['CA', 'Carreras anotadas'], ['CP', 'Carreras permitidas'], ['DIF', 'Diferencia de carreras']];
+  return `<div class="pizarra posiciones" tabindex="0" role="region" aria-label="Tabla de posiciones"><table>
+    <thead><tr><td><span class="oculto">Posición</span></td><th scope="col"><span class="oculto">Equipo</span></th>${cab.map(([c, t]) => `<th scope="col"><abbr title="${t}">${c}</abbr></th>`).join('')}</tr></thead>
+    <tbody>${filas.map((f) => `<tr class="${hay && f.pos <= pases && (faltan || f.firme) ? 'pasa' : ''} ${f.pos === pases ? 'corte' : ''} ${f.id === mio ? 'mio' : ''}"><td class="pos">${f.pos}</td><th scope="row"><span>${bola(e, f.id)}<b>${esc(nombreDe(e, f.id))}</b></span></th>
+      <td>${f.jj}</td><td class="jg">${f.jg}</td><td>${f.jp}</td><td>${f.ca}</td><td>${f.cp}</td><td>${dif(f.dif)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+export const DESEMPATE = 'Si hay empate en juegos ganados, decide la diferencia de carreras y después las carreras anotadas.';
 
 /* ---------- Llave ---------- */
 
@@ -81,7 +100,7 @@ export function llave(e, { enlace = (id) => `#partido-${id}`, mio = null } = {})
     const id = x.eq[l];
     const { p } = x;
     const clase = [p.gan === l && 'gano', p.gan && p.gan !== l && 'perdio', id && id === mio && 'mio'].filter(Boolean).join(' ');
-    return `<span class="fila ${clase}">${bola(e, id)}<b class="${id ? '' : 'nadie'}">${esc(id ? nombreDe(e, id) : origen(e, p[l]))}</b>${p.ent ? `<em>${T.totales(p)[l]}</em>` : ''}</span>`;
+    return `<span class="fila ${clase}">${bola(e, id)}<b class="${id ? '' : 'nadie'}">${esc(quien(e, x, l))}</b>${T.hayMarcador(p) ? `<em>${T.totales(p)[l]}</em>` : ''}</span>`;
   };
   const juego = (x, col, y) => `<a class="juego ${x.p.est}" href="${enlace(x.id)}" data-id="${x.id}" style="left:${px(col)}px;top:${py(y)}px">
       <span class="cabeza"><span>Juego ${x.p.n}</span><span>${x.p.est === 'vivo' ? esc(momento(x.p, e.reglas)) : x.p.est === 'fin' ? 'Terminado' : ''}</span></span>

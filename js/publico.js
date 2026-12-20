@@ -2,7 +2,7 @@
 import * as T from './torneo.js';
 import { CANAL, SERVIDORES } from './config.js';
 import { conectar, leerSobre } from './canal.js';
-import { $, $$, esc, nombreDe, bola, momento, outs, pizarra, llave, pestanasLlave, irARonda, ajustar, mirarInning, plural, quieto } from './ui.js';
+import { $, $$, esc, nombreDe, bola, momento, outs, pizarra, llave, pestanasLlave, irARonda, ajustar, mirarInning, plural, enLista, quieto, quien, hora, tabla, DESEMPATE } from './ui.js';
 import { gomita, cuadrito, jugada } from './animacion.js';
 import { moneda, lanzar, alAzar, CARA } from './moneda.js';
 
@@ -34,6 +34,7 @@ function portada() {
     <p class="acciones"><a class="boton" href="#partido-${sigue.id}">Ver el juego</a></p>`;
   const texto = e.fase === 'inscripcion'
     ? `${plural(e.equipos.length, 'equipo anotado', 'equipos anotados')}. La llave aparece aquí apenas se sortee.`
+    : e.fase === 'juego' ? 'Se está definiendo quiénes pasan a las semifinales. Deja esta página abierta: se actualiza sola.'
     : 'El torneo todavía no empieza. Deja esta página abierta: se actualiza sola.';
   return `<p class="sobre">${sobre || 'Torneo en vivo'}</p><h1>${linea('Pelotica', alto(0.36), 'grito')}${linea('de goma', alto(0.36))}</h1><p class="texto">${texto}</p>`;
 }
@@ -56,6 +57,11 @@ function seccionLlave() {
   if (!e.raiz) {
     return `<p class="texto">${e.fase === 'inscripcion' ? 'Todavía se están anotando los equipos. Cuando se sortee, la llave sale aquí.' : 'La llave sale aquí cuando el torneo empiece.'}</p>`;
   }
+  if (T.conTabla(e)) {
+    const { pases, empate } = T.posiciones(e);
+    const cada = Object.values(e.partidos).filter((p) => p.grupo).length * 2 / e.equipos.length;
+    return `<p class="texto">${Number.isInteger(cada) ? `Todos los equipos juegan ${plural(cada, 'partido', 'partidos')}. ` : ''}Los ${pases} primeros pasan a las semifinales. ${DESEMPATE}</p>${empate ? `<p class="texto"><b>Empate total por el ${empate.pos}.º puesto</b> entre ${esc(enLista(empate.ids.map((id) => nombreDe(e, id))))}. Lo decide la mesa técnica.</p>` : ''}${tabla(e, { mio })}<h3>Semifinales y final</h3>${pestanasLlave(e)}${llave(e, { mio })}`;
+  }
   const ins = T.inscripcion(e);
   const nota = ins.tipo === 'cupo' ? `Inscripciones abiertas. ${ins.motivo}` : ins.tipo === 'previa' ? 'La llave está llena. Un equipo nuevo solo entra por una ronda previa.' : `Inscripciones cerradas. ${ins.motivo}`;
   return `<p class="texto">${esc(nota)}</p>${pestanasLlave(e)}${llave(e, { mio })}`;
@@ -67,7 +73,7 @@ function filaJuego(x, etiqueta = '') {
   const lado = (l) => `<span class="${p.gan ? (p.gan === l ? 'gano' : 'perdio') : ''} ${eq[l] && eq[l] === mio ? 'mio' : ''}">${bola(e, eq[l])}<b>${esc(nombreDe(e, eq[l]))}</b></span>`;
   return `<li><a class="renglon ${p.est}" href="#partido-${x.id}">
     <small>${etiqueta ? `<span class="etiqueta ${p.est === 'vivo' ? 'viva' : ''}">${etiqueta}</span>` : ''}Juego ${p.n} · ${esc(x.ronda)}${p.est === 'vivo' ? ` · ${esc(momento(p, e.reglas))}` : ''}${p.est === 'fin' && p.como !== 'final' ? ` · ${esc(T.COMO[p.como])}` : ''}</small>
-    <span class="duelo">${lado('a')}${p.ent ? `<em>${t.a}<i>-</i>${t.b}</em>` : '<em class="contra">contra</em>'}${lado('b')}</span></a></li>`;
+    <span class="duelo">${lado('a')}${T.hayMarcador(p) ? `<em>${t.a}<i>-</i>${t.b}</em>` : '<em class="contra">contra</em>'}${lado('b')}</span></a></li>`;
 }
 
 function seccionJuegos() {
@@ -93,8 +99,9 @@ function seccionReglas() {
   const r = { ...T.REGLAS, ...e.reglas }; // un torneo de una versión anterior no trae todos los campos
   const normas = e.normas || [];
   const extra = [
-    `Si hay empate después del ${r.innings}, se juega otro inning con un corredor en segunda. Si sigue igual, se define en La Parecita, contra la pared.`,
-    r.nocaut ? `Con ${r.nocaut} carreras de ventaja hay nocaut.` : '',
+    `Si hay empate después del ${r.innings}, es muerte súbita: se juega otro inning con un corredor en segunda base, hasta que haya un ganador.`,
+    r.nocaut ? `Con ${r.nocaut} carreras de ventaja ${r.desde > 1 ? `al completarse el ${r.desde}.º inning ` : ''}hay nocaut.` : '',
+    r.minutos ? `Cada juego tiene un límite de ${r.minutos} minutos.` : '',
     r.oro ? 'El último inning es de oro: cada carrera vale doble.' : '',
   ].filter(Boolean);
   return `<ul class="cifras">
@@ -129,7 +136,7 @@ function detallePartido(x) {
   const batea = p.est === 'vivo' && p.outs < e.reglas.outs ? T.alBate(p) : null;
   const prim = p.prim || 'a';
   const max = Math.min(alto(0.2), Math.round(innerWidth * 0.28));
-  const lado = (l) => `<span class="lado ${l === batea ? 'batea' : ''} ${p.gan && p.gan !== l ? 'perdio' : ''}">${linea(nombreDe(e, eq[l]), max)}${p.ent ? `<span class="puntos" data-p="${x.id}-${l}" style="font-size:${max}px">${t[l]}</span>` : ''}</span>`;
+  const lado = (l) => `<span class="lado ${l === batea ? 'batea' : ''} ${p.gan && p.gan !== l ? 'perdio' : ''}">${linea(quien(e, x, l), max)}${T.hayMarcador(p) ? `<span class="puntos" data-p="${x.id}-${l}" style="font-size:${max}px">${t[l]}</span>` : ''}</span>`;
   const plantilla = (l) => {
     const q = T.equipo(e, eq[l]);
     if (!q) return '';
@@ -137,20 +144,20 @@ function detallePartido(x) {
   };
   return `<section class="tapa baja"><div class="cartel"><p class="sobre"><a class="volver" href="#juegos">Todos los juegos</a></p>
       <h1 class="tablero">${lado(prim)}${lado(T.otro(prim))}</h1>
-      <p class="estado">${p.est === 'vivo' ? '<span class="etiqueta viva">En juego</span>' : ''}<b>${esc(x.ronda)} · Juego ${p.n}</b><b>${esc(momento(p, e.reglas))}</b>${p.est === 'vivo' ? outs(p, e.reglas) : ''}${batea ? `<span>Batea ${esc(nombreDe(e, eq[batea]))}</span>` : ''}</p></div></section>
+      <p class="estado">${p.est === 'vivo' ? '<span class="etiqueta viva">En juego</span>' : ''}<b>${esc(x.ronda)} · Juego ${p.n}</b><b>${esc(momento(p, e.reglas))}</b>${p.est === 'vivo' ? outs(p, e.reglas) : ''}${batea ? `<span>Batea ${esc(nombreDe(e, eq[batea]))}</span>` : ''}${p.ini ? `<span>Empezó: ${hora(p.ini)}</span>` : ''}</p></div></section>
     <section class="claro"><div class="ancho"><h2>Pizarra</h2>${pizarra(e, x)}
       ${p.est === 'pend' ? '<p class="texto">Cuando empiece el juego, la pizarra se llena sola, inning por inning.</p>' : ''}
-      ${p.est === 'vivo' && p.inn > e.reglas.innings ? '<p class="texto">Extra inning: cada equipo empieza con un corredor en segunda.</p>' : ''}
+      ${p.est === 'vivo' && p.inn > e.reglas.innings ? '<p class="texto">Muerte súbita: cada equipo empieza con un corredor en segunda base.</p>' : ''}
       <div class="plantillas">${plantilla(prim)}${plantilla(T.otro(prim))}</div></div></section>`;
 }
 
 function detalleEquipo(q) {
   const f = T.tabla(e).find((x) => x.id === q.id);
-  const juegos = T.listaPartidos(e).filter((x) => x.eq.a === q.id || x.eq.b === q.id).sort((x, y) => y.nivel - x.nivel);
+  const juegos = T.listaPartidos(e).filter((x) => x.eq.a === q.id || x.eq.b === q.id).sort((x, y) => y.nivel - x.nivel || x.p.n - y.p.n);
   const es = q.id === mio;
   return `<section class="tapa baja"><div class="cartel"><p class="sobre"><a class="volver" href="#equipos">Todos los equipos</a></p>
       <h1>${linea(q.nombre, alto(0.34), 'grito')}</h1>
-      <p class="estado">${bola(e, q.id)}<b>${e.raiz ? esc(estadoDe(f)) : 'Anotado'}</b>${f.jj ? `<span>${plural(f.jg, 'ganado', 'ganados')}, ${plural(f.jp, 'perdido', 'perdidos')}</span><span>${f.cf} carreras a favor, ${f.cc} en contra</span>` : ''}</p>
+      <p class="estado">${bola(e, q.id)}<b>${e.raiz ? esc(estadoDe(f)) : 'Anotado'}</b>${f.pos && f.jj ? `<span>${f.pos}.º en la tabla</span>` : ''}${f.jj ? `<span>${plural(f.jg, 'ganado', 'ganados')}, ${plural(f.jp, 'perdido', 'perdidos')}</span><span>${f.cf} carreras a favor, ${f.cc} en contra</span>` : ''}</p>
       <p class="acciones"><button class="boton ${es ? 'hueco' : ''}" type="button" data-seguir="${q.id}" aria-pressed="${es}">${es ? 'Dejar de seguir' : 'Seguir a este equipo'}</button></p></div></section>
     <section class="claro"><div class="ancho"><h2>Jugadores</h2>${q.jugadores.length ? `<ol class="jugadores grande">${q.jugadores.map((j) => `<li>${esc(j)}</li>`).join('')}</ol>` : '<p class="texto">Este equipo todavía no anotó a sus jugadores.</p>'}</div></section>
     <section class="noche"><div class="ancho"><h2>Su camino</h2>${juegos.length ? `<ul class="renglones">${juegos.map((x) => filaJuego(x, x.p.est === 'vivo' ? 'En juego' : '')).join('')}</ul>` : '<p class="texto">Sale cuando se sortee la llave.</p>'}</div></section>`;
@@ -177,6 +184,9 @@ function dibujar() {
     const corrido = marco?.scrollLeft;
     conservarFoco($('#cartel'), portada());
     $('#cancha').classList.toggle('en-juego', Boolean($('#cartel .tablero')));
+    const nombreLlave = T.conTabla(e) ? 'Tabla' : 'Llave';
+    $('#t-llave').textContent = `La ${nombreLlave.toLowerCase()}`;
+    $('.nav a[href="#llave"]').textContent = nombreLlave;
     conservarFoco($('#v-llave'), seccionLlave());
     conservarFoco($('#v-juegos'), seccionJuegos());
     conservarFoco($('#v-equipos'), seccionEquipos());
@@ -242,8 +252,11 @@ function pie() {
   const s = $('#senal');
   s.className = `senal ${lista ? 'bien' : 'mal'}`;
   $('span', s).textContent = lista ? 'En vivo' : navigator.onLine === false ? 'Sin señal' : 'Conectando';
-  const t = e.rev ? new Date(e.rev).toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' }) : '';
-  $('#actualizado').textContent = t ? `${lista ? 'Última jugada' : 'Sin señal. Esto es lo último que llegó'}: ${t}` : '';
+  const inicio = Math.min(...Object.values(e.partidos).map((p) => p.ini || Infinity));
+  $('#actualizado').textContent = (Number.isFinite(inicio) ? `El torneo empezó: ${hora(inicio)} · ` : '') + (e.rev ? `${!lista ? 'Sin señal. Esto es lo último que llegó' : Number.isFinite(inicio) ? 'Última jugada' : 'Actualizado'}: ${hora(e.rev)}` : '');
+  const creditos = (e.creditos || []).map((c) => `<p>${esc(c)}</p>`).join('');
+  const pie = $('#creditos'); // falta si el teléfono guardó un index.html anterior
+  if (pie && pie.ultimo !== creditos) { pie.ultimo = creditos; pie.innerHTML = creditos; }
 }
 
 /** Compara dos estados y anuncia lo que pasó en los partidos en juego. */
