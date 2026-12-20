@@ -3,6 +3,7 @@ import * as T from './torneo.js';
 import { CANAL, SERVIDORES } from './config.js';
 import { abrirCandado, comparar, conectar, firmar } from './canal.js';
 import { $, $$, esc, nombreDe, bola, momento, outs, pizarra, llave, pestanasLlave, irARonda, ajustar, mirarInning, plural } from './ui.js';
+import { moneda, lanzar, alAzar, CARA } from './moneda.js';
 import qrcode from './vendor/qrcode.mjs';
 
 const CLAVE = { codigo: `gomita:codigo:${CANAL.topico}`, estado: `gomita:panel:${CANAL.topico}`, historial: `gomita:historial:${CANAL.topico}`, canal: `gomita:canal:${CANAL.topico}` };
@@ -157,12 +158,13 @@ function preguntar({ titulo, html = '', botones, alAbrir }) {
   d.setAttribute('aria-label', d.querySelector('h2').textContent);
   return new Promise((resolver) => {
     const fin = (v) => { d.onclick = d.oncancel = d.onclose = null; d.close(); resolver(v); };
-    d.onclick = (ev) => {
+    d.onclick = async (ev) => {
       const b = ev.target.closest('[data-v]');
       if (!b || Date.now() - nacio < 400) return; // el segundo toque de un doble toque no elige nada
       if (b.dataset.v === '') { fin(null); return; }
       if (alAbrir?.validar && b.dataset.v === 'ok') {
-        try { fin(alAbrir.validar(d)); } catch (err) { $('.error', d).textContent = err.message; }
+        // Si validar no devuelve nada, el diálogo sigue abierto.
+        try { const v = await alAbrir.validar(d, b); if (v !== undefined) fin(v); } catch (err) { $('.error', d).textContent = err.message; }
         return;
       }
       fin(b.dataset.v);
@@ -186,6 +188,7 @@ function vistaEntrada() {
 }
 
 const camposReglas = (r) => `<div class="trio">
+    <label class="campo-f"><span>Jugadores en la cancha</span><select name="jugadores">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === r.jugadores ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="campo-f"><span>Innings</span><select name="innings">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option ${n === r.innings ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="campo-f"><span>Outs por turno</span><select name="outs">${[1, 2, 3, 4].map((n) => `<option ${n === r.outs ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="campo-f"><span>Nocaut</span><input name="nocaut" type="number" inputmode="numeric" min="0" max="50" value="${r.nocaut}"><small>Carreras de ventaja. 0 lo apaga.</small></label></div>
@@ -299,7 +302,8 @@ function vistaAjustes() {
   return `<h1>Ajustes</h1><div class="dos"><div><h2 style="margin-top:0">QR para el público</h2><div class="qr">${dibujoQr(urlPublica())}</div>
       <p class="texto" style="margin-top:12px;overflow-wrap:anywhere">${esc(urlPublica())}</p>${local ? '<p class="error">Este QR apunta a tu computadora. Ábrelo desde el sitio publicado antes de imprimirlo.</p>' : ''}
       <div class="botones">${boton('afiche', 'Imprimir afiche con QR')}${boton('copiar', 'Copiar enlace', { clase: 'hueco' })}</div></div>
-    <div><h2 style="margin-top:0">Torneo</h2><form data-form="ajustes">${camposTorneo(e)}${camposReglas(e.reglas)}
+    <div><h2 style="margin-top:0">Torneo</h2><form data-form="ajustes">${camposTorneo(e)}${camposReglas({ ...T.REGLAS, ...e.reglas })}
+      <label class="campo-f"><span>Normas del torneo</span><textarea name="normas" placeholder="Una por línea">${esc((e.normas || []).join('\n'))}</textarea><small>Lo que decidan los árbitros. El público las ve en «Así se juega» apenas guardes.</small></label>
       <label class="casilla"><input type="checkbox" name="cerrado" ${e.cerrado ? 'checked' : ''}><span>Cerrar inscripciones<small>Con la llave sorteada, nadie más entra aunque queden pases libres.</small></span></label>
       <p class="error" role="alert"></p><button class="boton" type="submit">Guardar ajustes</button></form></div></div>
     <h2>Terminar aquí</h2><div class="botones">${boton('nuevo', 'Empezar otro torneo', { clase: 'hueco' })}${boton('salir', 'Salir del panel', { clase: 'hueco' })}</div>`;
@@ -321,8 +325,11 @@ function dibujar() {
     const foco = document.activeElement?.dataset?.ac && [document.activeElement.dataset.ac, document.activeElement.dataset.id];
     // Lo que se esté escribiendo no se pierde si el estado cambia por otro lado.
     for (const c of $$('form[data-form="equipo"] [name]', v)) borrador[c.name] = c.value;
+    const normas = $('[name=normas]', v);
+    const sinGuardar = normas && normas.value !== normas.defaultValue ? normas.value : null;
     v.innerHTML = control ? vistaControl(control) : VISTAS[cual]();
     for (const [n, valor] of Object.entries(borrador)) { const c = $(`form[data-form="equipo"] [name="${n}"]`, v); if (c) c.value = valor; }
+    if (sinGuardar !== null && $('[name=normas]', v)) $('[name=normas]', v).value = sinGuardar;
     if (marco) $('.llave-marco', v)?.scrollTo(marco, 0);
     mirarInning(v);
     if (foco) $(`[data-ac="${foco[0]}"][data-id="${foco[1]}"]`, v)?.focus({ preventScroll: true });
@@ -406,8 +413,28 @@ const ACCIONES = {
     const pendientes = T.listaPartidos(e).filter((y) => y.p.est === 'pend' && y.nivel > x.nivel && Number.isInteger(y.nivel));
     if (pendientes.length) avisos.push(`Todavía ${pendientes.length === 1 ? 'falta un juego' : `faltan ${pendientes.length} juegos`} de la ronda anterior.`);
     if (T.inscripcion(e).abierta && !T.inscripcion(T.iniciar(e, id)).abierta) avisos.push('<b>Al empezar este juego se cierran las inscripciones:</b> después no puede entrar otro equipo.');
-    const prim = await elegirLado(id, '¿Quién batea primero?', `<p class="texto">Que lo decidan con pare o none. El otro equipo empieza a la defensa.</p>${avisos.map((a) => `<p class="texto">${a}</p>`).join('')}`, (n) => n);
-    if (prim && aplicar((y) => T.iniciar(y, id, prim))) location.hash = `control-${id}`;
+    const lado = alAzar();
+    let cayo = 0;
+    const que = await preguntar({
+      titulo: '¿Quién batea primero?',
+      html: `<div class="volado">${moneda()}</div><ul class="caras">${['a', 'b'].map((l) => `<li class="${l}"><small>${CARA[l]}</small><b>${esc(nombreDe(e, x.eq[l]))}</b></li>`).join('')}</ul>
+        <p class="cae" role="status">El equipo que salga batea primero.</p>${avisos.map((a) => `<p class="texto">${a}</p>`).join('')}`,
+      botones: [['ok', 'Lanzar la moneda'], ['mano', 'Elegir sin moneda', 'hueco'], ['', 'Cancelar', 'hueco']],
+      alAbrir: { async validar(d, b) {
+        if (cayo) return Date.now() - cayo < 600 ? undefined : 'moneda'; // un toque de más no se salta el resultado
+        const caras = $('.caras', d), dice = $('.cae', d);
+        b.disabled = true; $('[data-v=mano]', d).disabled = true; dice.textContent = 'En el aire';
+        $('.volado', d).scrollIntoView({ block: 'nearest' });
+        await lanzar($('.ficha', d), lado);
+        cayo = Date.now();
+        caras.dataset.gano = lado;
+        dice.textContent = `Salió ${CARA[lado].toLowerCase()}. Batea primero ${nombreDe(e, x.eq[lado])}.`;
+        b.textContent = 'Empezar el juego'; b.disabled = false; b.focus();
+        return undefined;
+      } },
+    });
+    const prim = que === 'moneda' ? lado : que === 'mano' && await elegirLado(id, '¿Quién batea primero?', '<p class="texto">El otro equipo empieza a la defensa.</p>', (n) => n);
+    if (prim && aplicar((y) => T.iniciar(y, id, prim, { moneda: que === 'moneda' }))) location.hash = `control-${id}`;
   },
   carrera: (id) => aplicar((x) => T.carrera(x, id)),
   menos: (id) => aplicar((x) => T.carrera(x, id, -1)),
@@ -500,7 +527,7 @@ const FORMULARIOS = {
     if (!ok) { b.disabled = false; b.textContent = 'Entrar'; throw new Error('Ese código no es. Revísalo y prueba otra vez.'); }
   },
   crear(f) { const x = T.crearTorneo(datosDe(f)); aplicar(() => x); location.hash = 'equipos'; },
-  ajustes(f) { const d = datosDe(f); d.cerrado = f.cerrado.checked; T.ajustarTorneo(e, d); aplicar((x) => T.ajustarTorneo(x, d), 'Ajustes guardados.'); },
+  ajustes(f) { const d = datosDe(f); d.cerrado = f.cerrado.checked; d.normas = f.normas.value; T.ajustarTorneo(e, d); f.normas.defaultValue = f.normas.value; aplicar((x) => T.ajustarTorneo(x, d), 'Ajustes guardados.'); },
   async equipo(f) {
     const d = { nombre: f.nombre.value, jugadores: f.jugadores.value };
     const limpiarForm = () => { borrador = {}; const n = $('form[data-form="equipo"]'); if (n) { n.reset(); n.nombre.focus(); } };
@@ -521,7 +548,7 @@ const FORMULARIOS = {
 
 const datosDe = (f) => ({
   nombre: f.nombre.value, lugar: f.lugar.value, fecha: f.fecha.value,
-  reglas: { innings: f.innings.value, outs: f.outs.value, nocaut: f.nocaut.value, oro: f.oro.checked, tercero: f.tercero.checked },
+  reglas: { jugadores: f.jugadores.value, innings: f.innings.value, outs: f.outs.value, nocaut: f.nocaut.value, oro: f.oro.checked, tercero: f.tercero.checked },
 });
 
 let ultimoToque = ['', 0];

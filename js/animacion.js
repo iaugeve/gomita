@@ -1,5 +1,6 @@
 // La gomita que se golpea con la mano y las jugadas a pantalla completa.
 import { $, esc, quieto } from './ui.js';
+import { moneda, lanzar, CARA } from './moneda.js';
 
 const CUADRO = 'M100 178L178 100L100 22L22 100Z'; // home, primera, segunda, tercera: contra las agujas del reloj
 const BASES = [[100, 178], [178, 100], [100, 22], [22, 100]];
@@ -112,6 +113,8 @@ const ESCENAS = {
   carrera: { dura: 1700, html: (d) => `<svg class="campo" viewBox="0 0 200 200" aria-hidden="true"><path class="base" d="${CUADRO}"/><path class="huella" pathLength="1" d="${CUADRO}"><animate attributeName="stroke-dashoffset" values="1;.75;.5;.25;0" ${RITMO}/></path>${BASES.map(([x, y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" transform="rotate(45 ${x} ${y})"/>`).join('')}<g>${CORREDOR}<animateMotion path="${CUADRO}" keyPoints="0;.25;.5;.75;1" ${RITMO}/></g></svg><strong>${d.n > 1 ? `+${d.n}` : ''} ${d.n > 1 ? 'Carreras' : 'Carrera'}</strong><span>${esc(d.equipo)}</span>` },
   out: { dura: 900, html: (d) => `<strong>Out</strong><span>${d.n} de ${d.de}</span>` },
   cambio: { dura: 1400, html: (d) => `<strong>Cambio</strong><span>Batea ${esc(d.equipo)}</span>` },
+  moneda: { dura: 4000, html: (d) => `<div class="volado">${moneda()}</div><div class="cayo ${d.lado}"><strong>${CARA[d.lado]}</strong><span>Batea primero ${esc(d.equipo)}</span></div>`,
+    async alEntrar(el, d) { await lanzar($('.ficha', el), d.lado); el.classList.add('revelada'); } },
   inicio: { dura: 1500, html: (d) => `<strong>A jugar</strong><span>${esc(d.equipo)}</span>` },
   fin: { dura: 2400, html: (d) => `<strong>Ganó</strong><span>${esc(d.equipo)}</span>` },
 };
@@ -128,12 +131,13 @@ function siguiente() {
   ocupada = Boolean(turno);
   if (!turno) return;
   const [tipo, datos] = turno;
-  const { dura, html } = ESCENAS[tipo];
+  const { dura, html, alEntrar } = ESCENAS[tipo];
   const el = document.createElement('div');
   el.className = `jugada ${tipo}`;
   el.setAttribute('aria-hidden', 'true'); // el lector de pantalla recibe el aviso por la región aria-live
   el.innerHTML = `<i class="onda"></i><div class="escena">${html(datos)}</div>`;
   document.body.append(el);
+  alEntrar?.(el, datos);
   setTimeout(() => {
     el.classList.add('sale');
     setTimeout(() => { el.remove(); siguiente(); }, 280);

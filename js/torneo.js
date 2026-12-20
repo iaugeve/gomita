@@ -7,13 +7,13 @@
 //   { pd: 'a' }   el perdedor de la semifinal a o b (solo el juego por el tercer lugar)
 // Nivel 0 es la final, 1 las semifinales, 2 los cuartos, y así.
 
-export const REGLAS = { innings: 5, outs: 3, nocaut: 13, oro: false, tercero: false };
+export const REGLAS = { jugadores: 4, innings: 5, outs: 3, nocaut: 13, oro: false, tercero: false };
 export const MAX_EQUIPOS = 32;
 export const COLORES = ['#e4572e', '#17a398', '#f2b705', '#3d6fd9', '#a23bd1', '#58a618', '#e63976', '#0f8b8d',
   '#ff8c1a', '#6a4c93', '#8c5a2b', '#2fb5e0', '#c1121f', '#4d7c0f', '#d977c8', '#64748b'];
 
 export const vacio = () => ({
-  v: 1, rev: 0, nombre: '', lugar: '', fecha: '', fase: 'sin', reglas: { ...REGLAS },
+  v: 1, rev: 0, nombre: '', lugar: '', fecha: '', fase: 'sin', reglas: { ...REGLAS }, normas: [],
   cerrado: false, equipos: [], partidos: {}, raiz: null, tercero: null, seq: 0,
 });
 
@@ -214,12 +214,24 @@ export function inscribirTarde(e0, datos, azar = Math.random) {
 /* ---------- Preparación ---------- */
 
 const leerReglas = (r = {}) => ({
+  jugadores: entero(r.jugadores ?? REGLAS.jugadores, 1, 10),
   innings: entero(r.innings ?? REGLAS.innings, 1, 9),
   outs: entero(r.outs ?? REGLAS.outs, 1, 4),
   nocaut: entero(r.nocaut ?? REGLAS.nocaut, 0, 50),
   oro: Boolean(r.oro),
   tercero: Boolean(r.tercero),
 });
+
+/** Normas propias del torneo, una por línea. */
+const MAX_NORMAS = 30, MAX_NORMA = 400;
+const partirNormas = (t) => (Array.isArray(t) ? t : String(t ?? '').split('\n')).map((n) => limpio(n, 5000)).filter(Boolean);
+function leerNormas(t) {
+  const n = partirNormas(t);
+  if (n.length > MAX_NORMAS) falla(`Son ${n.length} normas y caben ${MAX_NORMAS}. Junta algunas.`);
+  const larga = n.findIndex((x) => x.length > MAX_NORMA);
+  if (larga >= 0) falla(`La norma ${larga + 1} es muy larga: pasa de ${MAX_NORMA} letras. Divídela en dos.`);
+  return n;
+}
 
 export function crearTorneo({ nombre, lugar, fecha, reglas }) {
   const e = vacio();
@@ -231,11 +243,12 @@ export function crearTorneo({ nombre, lugar, fecha, reglas }) {
   return e;
 }
 
-export function ajustarTorneo(e0, { nombre, lugar, fecha, reglas, cerrado }) {
+export function ajustarTorneo(e0, { nombre, lugar, fecha, reglas, cerrado, normas }) {
   const e = copia(e0);
   if (nombre !== undefined) e.nombre = limpio(nombre, 60) || falla('Ponle un nombre al torneo.');
   if (lugar !== undefined) e.lugar = limpio(lugar, 60);
   if (fecha !== undefined) e.fecha = limpio(fecha, 10);
+  if (normas !== undefined) e.normas = leerNormas(normas);
   if (cerrado !== undefined) e.cerrado = Boolean(cerrado);
   if (reglas) {
     const r = leerReglas({ ...e.reglas, ...reglas });
@@ -342,12 +355,13 @@ function abrirPartido(e, id, est) {
   return p;
 }
 
-export function iniciar(e0, id, primero = 'a', ahora = Date.now()) {
+/** `primero` es el lado que batea primero; `moneda` dice si lo decidió la moneda (cara es a, sello es b). */
+export function iniciar(e0, id, primero = 'a', { moneda = false, ahora = Date.now() } = {}) {
   const e = copia(e0);
   const p = abrirPartido(e, id, 'pend');
   const eq = equiposDe(e, p);
   if (!eq.a || !eq.b) falla('Todavía falta saber quién juega este partido.');
-  Object.assign(p, { est: 'vivo', prim: primero === 'b' ? 'b' : 'a', inn: 1, mitad: 0, outs: 0, ini: ahora, ent: { a: [], b: [] } });
+  Object.assign(p, { est: 'vivo', prim: primero === 'b' ? 'b' : 'a', inn: 1, mitad: 0, outs: 0, ini: ahora, moneda, ent: { a: [], b: [] } });
   p.ent[p.prim][0] = 0;
   return e;
 }
@@ -558,7 +572,7 @@ export function validar(x) {
     if (x.tercero) { if (!Object.hasOwn(x.partidos, x.tercero) || vistos.has(x.tercero) || x.partidos[x.tercero].a.pd !== 'a' || x.partidos[x.tercero].b.pd !== 'b') mal(); vistos.add(x.tercero); }
     if (vistos.size !== ids.length + x.equipos.length) mal();
   }
-  const e = { ...vacio(), ...x, reglas: leerReglas(x.reglas) };
+  const e = { ...vacio(), ...x, reglas: leerReglas(x.reglas), normas: partirNormas(x.normas).slice(0, MAX_NORMAS).map((n) => n.slice(0, MAX_NORMA)) };
   if (!conLlave) Object.assign(e, { partidos: {}, raiz: null, tercero: null });
   e.tercero ||= null;
   e.seq = Math.max(0, ...[...x.equipos.map((q) => q.id), ...ids].map((id) => Number(id.slice(1))), Number.isSafeInteger(x.seq) ? x.seq : 0);

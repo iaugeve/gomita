@@ -4,6 +4,7 @@ import { CANAL, SERVIDORES } from './config.js';
 import { conectar, leerSobre } from './canal.js';
 import { $, $$, esc, nombreDe, bola, momento, outs, pizarra, llave, pestanasLlave, irARonda, ajustar, mirarInning, plural, quieto } from './ui.js';
 import { gomita, cuadrito, jugada } from './animacion.js';
+import { moneda, lanzar, alAzar, CARA } from './moneda.js';
 
 const GUARDADO = `gomita:publico:${CANAL.topico}`;
 const MIO = `gomita:mio:${CANAL.topico}`;
@@ -29,7 +30,7 @@ function portada() {
   if (campeon) return `<p class="sobre">${sobre}</p><h1><span class="conector">El campeón es</span>${linea(nombreDe(e, campeon), alto(0.42), 'grito')}</h1>
     <p class="acciones"><a class="boton" href="#equipo-${campeon}">Ver su camino</a></p>`;
   const sigue = T.cola(e)[0];
-  if (sigue) return `<p class="sobre">${sobre}</p><h1><span class="conector">Sigue ${sigue.ronda === 'Final' ? 'la final' : `el juego ${sigue.p.n}`}</span>${linea(nombreDe(e, sigue.eq.a), alto(0.24), 'grito')}<span class="conector">contra</span>${linea(nombreDe(e, sigue.eq.b), alto(0.24))}</h1>
+  if (sigue) return `<p class="sobre">${sobre}</p><h1><span class="conector">Sigue ${sigue.ronda === 'Final' ? 'la final' : `el juego ${sigue.p.n}`}</span>${linea(nombreDe(e, sigue.eq.a), alto(0.24), 'grito')}<span class="conector">contra</span>${linea(nombreDe(e, sigue.eq.b), alto(0.24), 'frente')}</h1>
     <p class="acciones"><a class="boton" href="#partido-${sigue.id}">Ver el juego</a></p>`;
   const texto = e.fase === 'inscripcion'
     ? `${plural(e.equipos.length, 'equipo anotado', 'equipos anotados')}. La llave aparece aquí apenas se sortee.`
@@ -89,7 +90,8 @@ function seccionEquipos() {
 const estadoDe = (f) => (f.estado === 'eliminado' ? `Eliminado en ${f.ronda.toLowerCase() === 'cuartos' || f.ronda === 'Octavos' || f.ronda === 'Dieciseisavos' ? f.ronda.toLowerCase() : `la ${f.ronda.toLowerCase()}`}` : T.ESTADO_EQUIPO[f.estado]);
 
 function seccionReglas() {
-  const r = e.reglas;
+  const r = { ...T.REGLAS, ...e.reglas }; // un torneo de una versión anterior no trae todos los campos
+  const normas = e.normas || [];
   const extra = [
     `Si hay empate después del ${r.innings}, se juega otro inning con un corredor en segunda. Si sigue igual, se define en La Parecita, contra la pared.`,
     r.nocaut ? `Con ${r.nocaut} carreras de ventaja hay nocaut.` : '',
@@ -97,10 +99,26 @@ function seccionReglas() {
   ].filter(Boolean);
   return `<ul class="cifras">
     <li><b>0</b><span>bates y guantes. Se batea con la mano y se fildea a mano limpia.</span></li>
-    <li><b>5</b><span>jugadores a la defensa: tres bases, campocorto y medio campo.</span></li>
-    <li><b>${r.innings}</b><span>${r.innings === 1 ? 'inning' : 'innings'} por juego. Quién batea primero se decide con pare o none.</span></li>
-    <li><b>${r.outs}</b><span>${r.outs === 1 ? 'out' : 'outs'} y cambian. Brincarse una base también es out.</span></li>
-  </ul>${extra.map((t) => `<p class="texto">${t}</p>`).join('')}`;
+    <li class="azul"><b>${r.jugadores}</b><span>${r.jugadores === 1 ? 'jugador' : 'jugadores'} por equipo en la cancha.</span></li>
+    <li><b>${r.innings}</b><span>${r.innings === 1 ? 'inning' : 'innings'} por juego. Quién batea primero lo decide la moneda.</span></li>
+    <li class="azul"><b>${r.outs}</b><span>${r.outs === 1 ? 'out' : 'outs'} y cambian.</span></li>
+  </ul>${extra.map((t) => `<p class="texto">${t}</p>`).join('')}
+  ${normas.length ? `<h3>Normas del torneo</h3><ul class="normas">${normas.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+  <div class="suerte"><button class="volado" type="button" data-moneda aria-label="Lanzar la moneda">${moneda()}</button>
+    <div><h3>Cara o sello</h3><p class="texto">Antes de cada juego se lanza la moneda. El equipo que salga batea primero.</p><p class="cae" role="status">Tócala para probar tu suerte</p></div></div>`;
+}
+
+/** La moneda de la sección de reglas es de juguete: la que vale la lanza el organizador. */
+async function probarSuerte(b) {
+  if (b.classList.contains('vuela')) return;
+  const dice = $('.cae', b.parentElement);
+  const lado = alAzar();
+  b.classList.add('vuela');
+  dice.textContent = 'En el aire';
+  await lanzar($('.ficha', b), lado);
+  dice.className = `cae ${lado}`;
+  dice.textContent = `Salió ${CARA[lado].toLowerCase()}`;
+  b.classList.remove('vuela');
 }
 
 /* ---------- Detalle de un partido o un equipo ---------- */
@@ -211,6 +229,8 @@ document.addEventListener('click', (ev) => {
   if (ev.target.closest('a[href^="#"]') && ruta()) lugarInicio = 0;
   const seguir = ev.target.closest('[data-seguir]');
   if (seguir) { mio = mio === seguir.dataset.seguir ? null : seguir.dataset.seguir; guardar(MIO, mio); dibujar(); }
+  const suerte = ev.target.closest('[data-moneda]');
+  if (suerte) probarSuerte(suerte);
   const ronda = ev.target.closest('[data-ronda]');
   if (ronda) irARonda($('#v-llave'), Number(ronda.dataset.ronda));
 });
@@ -237,6 +257,7 @@ function narrar(antes, ahora) {
     const a = antes.partidos[x.id], p = x.p;
     if (!a) continue;
     const quien = (l) => nombreDe(ahora, x.eq[l]);
+    if (a.est === 'pend' && p.est === 'vivo' && p.moneda) { anunciar('moneda', { lado: p.prim, equipo: quien(p.prim) }, `Empezó el juego: ${quien('a')} contra ${quien('b')}. Salió ${CARA[p.prim].toLowerCase()}: batea primero ${quien(p.prim)}`); continue; }
     if (a.est === 'pend' && p.est === 'vivo') { anunciar('inicio', { equipo: `${quien('a')} contra ${quien('b')}` }, `Empezó el juego: ${quien('a')} contra ${quien('b')}`); continue; }
     if (a.est !== 'fin' && p.est === 'fin') { anunciar('fin', { equipo: quien(p.gan) }, `Terminó el juego. Ganó ${quien(p.gan)}`); continue; }
     if (a.est !== 'vivo' || p.est !== 'vivo') continue;
