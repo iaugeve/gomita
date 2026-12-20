@@ -1,5 +1,6 @@
-/* La Gomita. Vinotinto de noche, amarillo araguaney y letra de cartel deportivo.
-   Reglas: en las secciones oscuras el único color es el amarillo; las claras van en vinotinto sobre blanco. */
+/* Gomita. Vinotinto de noche, amarillo araguaney, azul Caribe y letra de cartel deportivo.
+   Cada color tiene un oficio: el amarillo batea y anota; el Caribe defiende (outs, equipo en el campo) y avisa lo que está en vivo o abierto.
+   Sobre blanco mandan el vinotinto y, para texto azul, el Caribe hondo. Encima de amarillo o Caribe, la letra va en noche. */
 
 @font-face { font-family: Anton; src: url(../fuentes/anton.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'DM Sans'; src: url(../fuentes/dm-sans.woff2) format('woff2'); font-weight: 100 1000; font-display: swap; }
@@ -8,6 +9,8 @@
   --noche: #3b0616;
   --vinotinto: #7b1232;
   --araguaney: #ffc61a;
+  --caribe: #35c9dc;
+  --caribe-hondo: #0b6477;
   --papel: #fff;
   --tinta: #1d0209;
   --gris: #6d5860;
@@ -57,27 +60,31 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 
 .bola { display: inline-block; flex: none; width: .78em; height: .78em; border-radius: 50%; background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / .55) 0 12%, transparent 30%), var(--c, transparent); }
 .etiqueta { display: inline-block; padding: 4px 10px; border-radius: 6px; font: 600 13px/1.3 var(--texto); background: rgb(255 255 255 / .14); }
-.etiqueta.viva { background: var(--araguaney); color: var(--noche); }
+.etiqueta.viva { background: var(--caribe); color: var(--noche); }
 .outs { display: inline-flex; gap: 6px; vertical-align: middle; }
 .outs i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
-.outs i.si { background: var(--araguaney); box-shadow: none; animation: entra-out .35s var(--rebota); }
-.claro .outs i.si { background: var(--vinotinto); }
+.outs i.si { background: var(--caribe); box-shadow: none; animation: entra-out .35s var(--rebota); }
+.claro .outs i.si { background: var(--caribe-hondo); }
 @keyframes entra-out { from { transform: scale(0); } }
 
 /* ---------- Barra ---------- */
 .nav { position: fixed; inset: 0 0 auto; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 64px; padding: 0 var(--margen); background: var(--noche); }
-.marca { font: 400 17px/.98 var(--titular); text-transform: uppercase; color: var(--araguaney); text-decoration: none; justify-self: start; }
+.marca { display: inline-flex; align-items: center; min-height: 44px; font: 400 28px/1 var(--titular); text-transform: uppercase; color: #fff; text-decoration: none; justify-self: start; }
+.marca .pelota { width: .86em; height: .86em; margin: 0 .045em; fill: var(--araguaney); }
+@media (hover: hover) { .marca:hover .pelota { animation: rebote .5s var(--sale); } }
 .nav nav { display: flex; gap: clamp(2px, 2vw, 20px); }
 .nav nav a { padding: 12px 10px; font-size: 15px; font-weight: 500; text-decoration: none; }
 @media (hover: hover) { .nav nav a:hover { color: var(--araguaney); } }
 .senal { justify-self: end; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
 .senal i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .6); }
-.senal.bien i { background: var(--araguaney); box-shadow: none; }
-@media (max-width: 430px) { .nav nav a { padding: 12px 7px; } .senal { font-size: 12px; gap: 5px; } }
+.senal.bien i { background: var(--caribe); box-shadow: none; }
+@media (max-width: 430px) { .nav nav a { padding: 12px 7px; } .senal { font-size: 12px; gap: 5px; } .marca { font-size: 23px; } }
+@media (max-width: 400px) { .nav nav { gap: 0; } .nav nav a { padding: 12px 5px; font-size: 14px; } .marca { font-size: 21px; } }
+@media (max-width: 345px) { .nav { padding: 0 12px; } .nav nav a { padding: 12px 4px; font-size: 13.5px; } .marca { font-size: 19px; } .senal { font-size: 11px; gap: 4px; } }
 
 /* ---------- Portada ---------- */
 .tapa { position: relative; min-height: 100svh; padding: 64px 0 0; overflow: clip; background: var(--noche); display: flex; flex-direction: column; }
-.tapa::before { content: ''; position: absolute; width: min(120vw, 1100px); aspect-ratio: 1; right: -18%; bottom: -38%; border: 2px solid rgb(255 255 255 / .09); transform: rotate(45deg); border-radius: 10px; }
+.tapa::before { content: ''; position: absolute; width: min(120vw, 1100px); aspect-ratio: 1; right: -18%; bottom: -38%; border: 2px solid var(--caribe); opacity: .3; transform: rotate(45deg); border-radius: 10px; }
 .tapa.baja { min-height: 0; padding-bottom: 40px; }
 .cartel { position: relative; padding: clamp(16px, 3vh, 40px) var(--margen) 148px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .baja .cartel { padding-bottom: 0; }
@@ -86,6 +93,7 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .linea { display: block; font: 400 80px/1.02 var(--titular); text-transform: uppercase; white-space: nowrap; min-width: 0; }
 .linea > span { display: inline-block; }
 .grito { color: var(--araguaney); }
+.frente { color: var(--caribe); }
 .conector { display: block; font: 600 clamp(20px, 3.4vw, 44px)/1.2 var(--texto); letter-spacing: -.02em; margin: 2px 0; }
 .cartel .texto { margin-top: 18px; font-size: 18px; }
 .acciones { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; }
@@ -99,6 +107,7 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .estado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 18px; font-size: 17px; }
 .estado b { font-weight: 600; }
 .lado.batea .linea { color: var(--araguaney); }
+.lado.batea ~ .lado :is(.linea, .puntos), .lado:has(~ .lado.batea) :is(.linea, .puntos) { color: var(--caribe); }
 
 .cancha { position: absolute; inset: 64px 0 0; pointer-events: none; z-index: 2; }
 .cancha::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: rgb(255 255 255 / .2); }
@@ -138,8 +147,8 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .fila.mio b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .pase { display: flex; flex-direction: column; justify-content: center; background: transparent; box-shadow: none; }
 .pase small { padding: 0 12px 0 32px; font-size: 13px; line-height: 1.25; color: var(--gris); }
-.pase.abierto { border: 2px dashed #b98a98; }
-.pase.abierto small { color: var(--vinotinto); }
+.pase.abierto { border: 2px dashed var(--caribe-hondo); }
+.pase.abierto small { color: var(--caribe-hondo); font-weight: 600; }
 
 /* ---------- Juegos y equipos ---------- */
 .renglones { margin-bottom: 44px; }
@@ -169,7 +178,30 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 28px 32px; margin-bottom: 36px; }
 .cifras b { display: block; font: 400 clamp(88px, 10vw, 136px)/1 var(--titular); color: var(--araguaney); }
+.cifras .azul b { color: var(--caribe); }
 .cifras span { display: block; max-width: 28ch; }
+#v-reglas > h3 { margin-top: 44px; }
+.normas { max-width: 760px; margin-top: 8px; }
+.normas li { padding: 12px 0; border-bottom: 1px solid var(--raya-noche); font-size: 18px; overflow-wrap: anywhere; }
+.suerte { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 40px; margin-top: -40px; }
+.suerte > div { flex: 1 1 260px; }
+.suerte .volado { font-size: clamp(120px, 13vw, 168px); }
+
+.cae { margin-top: 12px; font: 400 28px/1.15 var(--titular); text-transform: uppercase; color: var(--caribe); overflow-wrap: anywhere; }
+.cae.a { color: var(--araguaney); }
+
+/* ---------- Moneda ---------- */
+.volado { display: grid; place-items: end center; height: 2.3em; padding: 0 .2em .16em; border: 0; border-radius: 24px; background: none; font-size: 112px; line-height: 1; -webkit-tap-highlight-color: transparent; }
+.ficha { position: relative; display: block; width: 1em; height: 1em; perspective: 6em; }
+.ficha .vuelo, .ficha .disco { position: absolute; inset: 0; display: block; transform-style: preserve-3d; will-change: transform; }
+.ficha[data-lado=b] .disco { transform: rotateX(180deg); }
+.ficha .canto, .ficha .faz { position: absolute; inset: 0; border-radius: 50%; }
+.ficha .canto { background: #a87400; transform: translateZ(calc(var(--z) * .011em)); }
+.ficha .faz { overflow: hidden; color: var(--noche); background: var(--araguaney); transform: translateZ(.036em); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ficha .faz.b { background: var(--caribe); transform: rotateX(180deg) translateZ(.036em); }
+.ficha svg { display: block; width: 100%; height: 100%; font-family: var(--titular); }
+.ficha .luz { position: absolute; inset: 0; background: var(--noche); opacity: 0; }
+.ficha .piso { position: absolute; left: 8%; right: 8%; bottom: -.13em; height: .12em; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .45), transparent); }
 
 /* ---------- Pizarra ---------- */
 .pizarra { overflow-x: auto; margin-bottom: 20px; border-radius: 14px; background: var(--noche); color: #fff; }
@@ -204,8 +236,8 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .jugada { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; overflow: clip; color: var(--noche); text-align: center; }
 .jugada .onda { position: absolute; width: 20vmax; aspect-ratio: 1; border-radius: 50%; background: var(--araguaney); animation: onda .5s var(--sale) both; }
 .jugada .escena { position: relative; display: grid; justify-items: center; width: 100%; padding: 0 16px; }
-.jugada strong { font: 400 clamp(72px, 24vw, 320px)/.95 var(--titular); text-transform: uppercase; animation: cae .45s .1s var(--sale) both; }
-.jugada span { font: 600 clamp(20px, 4vw, 40px)/1.2 var(--texto); animation: cae .45s .2s var(--sale) both; }
+.jugada :is(.escena, .cayo) > strong { font: 400 clamp(72px, 24vw, 320px)/.95 var(--titular); text-transform: uppercase; animation: cae .45s .1s var(--sale) both; }
+.jugada :is(.escena, .cayo) > span { font: 600 clamp(20px, 4vw, 40px)/1.2 var(--texto); animation: cae .45s .2s var(--sale) both; }
 .jugada .campo { width: min(46vh, 70vw); color: var(--vinotinto); overflow: visible; }
 .jugada .campo .base { fill: none; stroke: rgb(59 6 22 / .22); stroke-width: 4; }
 .jugada .campo .huella { fill: none; stroke: var(--vinotinto); stroke-width: 6; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
@@ -213,14 +245,21 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .corredor { animation: zancada .26s var(--rebota) infinite alternate; }
 .corredor .pie1 { animation: pierna .26s cubic-bezier(.65, 0, .35, 1) infinite alternate; transform-origin: -2px -4px; }
 .corredor .pie2 { animation: pierna .26s cubic-bezier(.65, 0, .35, 1) infinite alternate-reverse; transform-origin: -2px -4px; }
-.jugada.out { color: #fff; }
+.jugada.moneda { color: #fff; }
+.jugada.moneda .onda { background: var(--vinotinto); }
+.jugada.moneda .volado { font-size: min(24vh, 44vw); }
+.jugada .cayo { display: grid; justify-items: center; width: 100%; min-height: min(40vw, 30vh); }
+.jugada.moneda:not(.revelada) .cayo > * { display: none; }
+.jugada .cayo > strong { color: var(--araguaney); font-size: min(24vw, 20vh); }
+.jugada .cayo.b > strong { color: var(--caribe); }
+.jugada.out { color: var(--noche); }
 .jugada.out .onda { display: none; }
-.jugada.out .escena { width: auto; padding: 8px 40px 18px; background: var(--vinotinto); border-radius: 24px; animation: sello .32s var(--entra) both, sacude .22s .32s var(--sale); }
-.jugada.out strong, .jugada.out span { animation: none; }
-.jugada.out strong { font-size: clamp(96px, 26vw, 220px); }
-.jugada.cambio { color: #fff; }
-.jugada.cambio .onda { width: 130%; height: clamp(190px, 40vh, 380px); aspect-ratio: auto; border-radius: 0; background: var(--vinotinto); animation: banda .5s var(--sale) both; }
-.jugada.cambio strong { color: var(--araguaney); font-size: clamp(80px, 20vw, 220px); }
+.jugada.out .escena { width: auto; padding: 8px 40px 18px; background: var(--caribe); border-radius: 24px; animation: sello .32s var(--entra) both, sacude .22s .32s var(--sale); }
+.jugada.out .escena > * { animation: none; }
+.jugada.out .escena > strong { font-size: clamp(96px, 26vw, 220px); }
+.jugada.cambio { color: var(--noche); }
+.jugada.cambio .onda { width: 130%; height: clamp(210px, 40vh, 380px); aspect-ratio: auto; border-radius: 0; background: var(--caribe); animation: banda .5s var(--sale) both; }
+.jugada.cambio .escena > strong { font-size: min(clamp(80px, 20vw, 220px), 22vh); }
 .jugada.sale { opacity: 0; transition: opacity .26s var(--entra); }
 @keyframes onda { from { transform: scale(0); } to { transform: scale(8); } }
 @keyframes banda { from { transform: translateX(-105%) rotate(-4deg); } to { transform: rotate(-4deg); } }
@@ -266,7 +305,7 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .semaforo { display: grid; gap: 4px; padding: 16px 20px; border-radius: 14px; margin-bottom: 22px; background: #f3ecee; max-width: 760px; }
 .semaforo b { font: 400 24px/1.1 var(--titular); text-transform: uppercase; }
-.semaforo.cupo, .semaforo.sorteo { background: var(--vinotinto); color: #fff; }
+.semaforo.cupo, .semaforo.sorteo { background: var(--caribe); color: var(--noche); }
 .semaforo.previa { background: var(--araguaney); color: var(--noche); }
 
 .lista > li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; border-bottom: 1px solid var(--raya); }
@@ -291,7 +330,7 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .tecla small { display: block; margin-top: 6px; font: 500 15px/1.2 var(--texto); text-transform: none; }
 .tecla:active { transform: scale(.95); }
 .tecla.carrera { background: var(--araguaney); color: var(--noche); }
-.tecla.out { background: var(--vinotinto); color: #fff; }
+.tecla.out { background: var(--caribe); color: var(--noche); }
 .tecla:disabled { opacity: .35; }
 .veredicto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 16px 20px; border-radius: 24px; background: var(--araguaney); color: var(--noche); }
 .veredicto b { font: 400 28px/1.1 var(--titular); text-transform: uppercase; display: block; }
@@ -300,7 +339,17 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 24px; border: 0; border-radius: 24px; color: var(--tinta); overflow: auto; }
 dialog::backdrop { background: rgb(59 6 22 / .72); }
 dialog[open] { animation: cae .35s var(--sale); }
-dialog h2 { margin: 0 0 10px; }
+.panel dialog h2 { margin: 0 0 10px; }
+dialog .volado { font-size: min(112px, 15vh); }
+dialog .cae { min-height: 2.3em; margin: 14px 0 0; font-size: 24px; color: var(--vinotinto); }
+dialog .cae + .texto { margin-top: 14px; }
+.caras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.caras li { padding: 10px 14px 12px; border-radius: 14px; background: var(--araguaney); color: var(--noche); transition: transform .35s var(--rebota), opacity .25s; }
+.caras li.b { background: var(--caribe); }
+.caras small { display: block; font-size: 14px; }
+.caras b { font: 400 24px/1.1 var(--titular); text-transform: uppercase; overflow-wrap: anywhere; }
+.caras[data-gano=a] .a, .caras[data-gano=b] .b { transform: scale(1.04); }
+.caras[data-gano=a] .b, .caras[data-gano=b] .a { opacity: .72; }
 dialog .tabla-corregir { overflow-x: auto; margin: 12px 0; }
 .panel dialog .tabla-corregir input:not([type=checkbox]) { width: 56px; text-align: center; padding: 8px 4px; }
 dialog .tabla-corregir th { font-weight: 600; text-align: left; padding: 4px 10px 4px 0; font-size: 15px; }
