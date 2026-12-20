@@ -220,6 +220,18 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .pizarra .total abbr { text-decoration: none; }
 @media (max-width: 520px) { .pizarra th, .pizarra td { min-width: 36px; font-size: 25px; padding: 0 3px; } .pizarra tbody th { padding-left: 12px; width: 34%; min-width: 108px; } .pizarra tbody th span { font-size: 14px; } .pizarra tbody .bola { display: none; } .pizarra .total { min-width: 44px; } }
 
+/* Tabla de posiciones: en amarillo los que clasifican, con la raya de corte de la hoja oficial. */
+.posiciones { margin: 22px 0 14px; }
+.posiciones tbody td { font-size: 24px; height: 56px; }
+.posiciones tbody th { position: static; width: auto; padding-left: 4px; }
+.posiciones .pos { width: 44px; min-width: 34px; color: rgb(255 255 255 / .7); }
+.posiciones .pasa :is(.pos, .jg) { color: var(--araguaney); }
+.posiciones .corte { border-bottom: 2px dashed var(--araguaney); }
+.posiciones .mio b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.posiciones abbr { text-decoration: none; }
+#v-llave > h3 { margin-top: 48px; color: var(--vinotinto); }
+@media (max-width: 520px) { .posiciones th, .posiciones td { min-width: 0; } .posiciones tbody td { font-size: 19px; } .posiciones thead th { font-size: 13px; } .posiciones .pos { min-width: 28px; } .posiciones tbody th { min-width: 92px; padding: 0 4px 0 2px; } }
+
 .plantillas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 32px 48px; margin-top: 44px; }
 .plantillas h3 a { display: inline-flex; gap: 10px; align-items: center; color: var(--vinotinto); text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .jugadores { margin-top: 10px; counter-reset: j; }
@@ -231,6 +243,8 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .pie .ancho { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
 .pie a { display: inline-block; padding: 8px 0; }
 .pie p { padding: 4px 0; }
+.pie .creditos { display: block; }
+.pie .creditos:not(:empty) { margin-bottom: 18px; }
 
 /* ---------- Jugadas ---------- */
 .jugada { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; overflow: clip; color: var(--noche); text-align: center; }
@@ -324,6 +338,8 @@ h3 { font: 400 28px/1.1 var(--titular); text-transform: uppercase; }
 .mesa .puntos { font-size: 72px; line-height: 1.1; }
 .mesa .estado { justify-content: space-between; margin-top: 12px; }
 .mesa .estado b { font-size: 22px; }
+.mesa .reloj { margin-top: 8px; font-size: 15px; color: rgb(255 255 255 / .82); }
+.mesa .reloj.pasado { color: var(--araguaney); font-weight: 600; }
 .mesa .outs i { width: 26px; height: 26px; }
 .teclas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
 .tecla { min-height: 132px; border: 0; border-radius: 24px; font: 400 clamp(38px, 11vw, 64px)/1 var(--titular); text-transform: uppercase; transition: transform .14s var(--rebota); user-select: none; -webkit-user-select: none; }
