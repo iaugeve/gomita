@@ -2,7 +2,7 @@
 
 App para llevar un torneo de pelotica de goma. Tiene dos caras:
 
-- **Público** (`index.html`): entra con un QR, sin registrarse. Ve la llave, el juego en curso, la pizarra por innings con los outs y las carreras, y los equipos.
+- **Público** (`index.html`): entra con un QR, sin registrarse. Ve la tabla o la llave, el juego en curso, la pizarra por innings con los outs y las carreras, y los equipos.
 - **Organizador** (`admin.html`): entra con un código. Anota equipos, sortea, lleva los partidos y saca reportes.
 
 Es un sitio estático: HTML, CSS y JavaScript, sin compilar y sin base de datos. Se aloja gratis en GitHub Pages o en cualquier hosting.
@@ -19,9 +19,9 @@ Hace falta Node 24. No hay nada que instalar.
 ## El día del torneo
 
 1. Abre `admin.html` y escribe el código (está en `CODIGO-ADMIN.txt`, en tu computadora).
-2. Crea el torneo y anota los equipos. Los jugadores son opcionales y se pueden anotar después.
+2. Pulsa **Armar este torneo**: carga los equipos, el calendario y las normas de `js/callejeros.js`. Los jugadores son opcionales y se pueden anotar después.
 3. En **Ajustes**, imprime el afiche con el QR. Hazlo desde el sitio publicado, no desde localhost.
-4. Pulsa **Sortear la llave**.
+4. Para un torneo distinto, llena el formulario de abajo, anota los equipos y pulsa **Sortear la llave**.
 5. En **Juegos**, pulsa **Empezar** en el primero de la lista: está en el orden recomendado. Lanza la moneda para saber quién batea primero (o elígelo a mano) y lleva el juego con **Out** y **+1**.
 6. Al terminar, descarga los CSV y el respaldo en **Reportes**.
 
@@ -29,7 +29,21 @@ Usa un solo teléfono para el panel. Si hace falta cambiar de teléfono, entra c
 
 Sin señal, el panel sigue funcionando y guarda todo en el teléfono. Cuando vuelve la conexión, publica lo pendiente.
 
+## Torneo por tabla
+
+Es el formato del Torneo Callejero de Pelotica de Goma a la Antigua: 8 equipos, 8 juegos de clasificatoria con calendario fijo (2 por equipo), semifinales y final.
+
+- **Tabla:** ordena por juegos ganados, después por diferencia de carreras y después por carreras anotadas. Pasan los 4 primeros: 1.º contra 4.º y 2.º contra 3.º.
+- **Empate total:** si dos equipos quedan iguales en todo y eso decide un cruce, el panel se lo pregunta a la mesa técnica. Cambiar un resultado de la clasificatoria borra esa decisión.
+- **Forfait:** vale 7 a 0 en la tabla.
+- **Correcciones:** se puede corregir la clasificatoria mientras no mueva a un equipo de una semifinal que ya empezó.
+- **Inicio:** no hay horas fijas. El torneo empieza cuando se pulsa **Empezar** en el primer juego.
+
+Con este formato el cupo está completo desde el principio: no hay sorteo ni inscripción tardía.
+
 ## Equipos que llegan tarde
+
+Esto vale para los torneos por eliminación directa.
 
 La regla: **nadie entra saltándose rondas y nada de lo jugado se repite.** El panel lo calcula solo y dice el motivo.
 
@@ -47,7 +61,7 @@ Se puede cerrar antes a mano en **Ajustes**.
 
 ## Reglas del juego
 
-Vienen del [reglamento base de la liga Pelotica de Goma](https://peloticadegoma.com/reglas): 5 innings, 3 outs, corredor en segunda si hay extra inning y La Parecita si sigue el empate. El nocaut es por 13 carreras. Todo se ajusta al crear el torneo. El inning de oro (carreras dobles en el último) viene apagado. Cada equipo juega con 4 en la cancha y quién batea primero lo decide la moneda: cara es el primer equipo del juego y sello el segundo.
+Vienen de la carpeta del coordinador: 3 innings y 3 outs. Si hay empate, muerte súbita con un corredor en segunda hasta que haya un ganador. El nocaut es por 10 carreras al completarse el 2.º inning. Cada juego tiene un límite de 50 minutos: el panel avisa, pero lo termina el árbitro. Todo se ajusta en el panel. El inning de oro (carreras dobles en el último) viene apagado. Cada equipo juega con 4 en la cancha y quién batea primero lo decide la moneda: cara es el primer equipo del juego y sello el segundo.
 
 Las normas que decidan los árbitros se escriben en **Ajustes**, una por línea, y el público las ve enseguida en «Así se juega». No hace falta volver a publicar el sitio.
 
@@ -81,7 +95,8 @@ Cambiar el código crea un canal nuevo. Hazlo antes del torneo, no durante, y vu
 
 | Archivo | Qué hace |
 | --- | --- |
-| `js/torneo.js` | Motor: llave, partidos, inscripción tardía y reportes |
+| `js/torneo.js` | Motor: tabla, llave, partidos, inscripción tardía y reportes |
+| `js/callejeros.js` | Equipos, calendario, normas y créditos del torneo del 20 de diciembre de 2026 |
 | `js/canal.js` | Firma y conexión en vivo |
 | `js/publico.js`, `js/admin.js` | Las dos vistas |
 | `js/ui.js`, `js/animacion.js`, `js/moneda.js` | Pizarra, llave, la pelota, las jugadas y la moneda |
