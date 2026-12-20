@@ -1,0 +1,9 @@
+# La app no tiene dependencias de npm: solo se vigilan las acciones del CI.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
