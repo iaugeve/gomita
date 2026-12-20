@@ -1,0 +1,12 @@
+{
+  "name": "gomita",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Torneo de pelotica de goma: llave, pizarra en vivo y reportes. Sitio estático, sin dependencias.",
+  "scripts": {
+    "dev": "node scripts/servir.mjs",
+    "test": "node --test",
+    "codigo": "node scripts/crear-codigo.mjs"
+  }
+}

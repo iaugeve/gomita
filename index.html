@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es-VE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pelotica de goma en vivo</title>
+<meta name="description" content="Llave, pizarra por innings y resultados del torneo de pelotica de goma, en vivo.">
+<meta name="theme-color" content="#3b0616">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084 wss://test.mosquitto.org:8081; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Pelotica de goma en vivo">
+<meta property="og:description" content="Sigue la llave y la pizarra del torneo, inning por inning.">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fuentes/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body class="publico">
+<a class="salto" href="#llave">Ir a la llave</a>
+<header class="nav">
+  <a class="marca" href="#" aria-label="Inicio">La<br>Gomita</a>
+  <nav aria-label="Secciones"><a href="#llave">Llave</a><a href="#juegos">Juegos</a><a href="#equipos">Equipos</a></nav>
+  <span class="senal" id="senal" role="status"><i></i><span>Conectando</span></span>
+</header>
+
+<div id="inicio">
+  <section class="tapa" aria-label="Portada">
+    <div id="cartel" class="cartel"></div>
+    <div class="cancha" id="cancha">
+      <div class="marcador-propio"><span class="cuadrito" id="cuadrito"></span><span class="golpes" aria-live="off">Golpéala con la mano</span></div>
+      <button class="gomita" type="button" aria-label="Golpear la gomita"></button>
+    </div>
+  </section>
+  <main>
+    <section class="claro" id="llave" aria-labelledby="t-llave"><div class="ancho"><h2 id="t-llave">La llave</h2><div id="v-llave"></div></div></section>
+    <section class="noche" id="juegos" aria-labelledby="t-juegos"><div class="ancho"><h2 id="t-juegos">Los juegos</h2><div id="v-juegos"></div></div></section>
+    <section class="claro" id="equipos" aria-labelledby="t-equipos"><div class="ancho"><h2 id="t-equipos">Los equipos</h2><div id="v-equipos"></div></div></section>
+    <section class="noche" id="reglas" aria-labelledby="t-reglas"><div class="ancho"><h2 id="t-reglas">Así se juega</h2><div id="v-reglas"></div></div></section>
+  </main>
+</div>
+<main id="detalle" tabindex="-1" hidden></main>
+
+<footer class="pie"><div class="ancho">
+  <p id="actualizado"></p>
+  <p><a href="https://peloticadegoma.com/reglas" rel="noopener" target="_blank">Reglamento de la liga Pelotica de Goma</a></p>
+  <p><a href="admin.html">Soy el organizador</a></p>
+</div></footer>
+<div id="aviso" class="oculto" aria-live="polite"></div>
+<script type="module" src="js/publico.js"></script>
+</body>
+</html>
