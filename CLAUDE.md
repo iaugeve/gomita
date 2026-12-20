@@ -7,5 +7,5 @@ Torneo de pelotica de goma: panel del organizador y vista del público en vivo. 
 - Todo texto que venga del torneo pasa por `esc()` antes de entrar a un `innerHTML`.
 - `js/config.js` lo genera `scripts/crear-codigo.mjs`. No se edita a mano, salvo la lista `SERVIDORES`, que también vive en la CSP de `index.html` y `admin.html`.
 - `CODIGO-ADMIN.txt` nunca entra a git.
-- Diseño: en las secciones oscuras el único color es el amarillo; las claras van en vinotinto sobre blanco. Titulares en Anton, texto en DM Sans. Movimiento con las curvas de `:root`, y siempre con `prefers-reduced-motion`.
+- Diseño: vinotinto de fondo y dos colores con oficio. El amarillo batea y anota; el azul Caribe defiende (outs) y marca lo que está en vivo o abierto. Las secciones claras van en vinotinto sobre blanco, con `--caribe-hondo` para texto azul. Encima de amarillo o Caribe, la letra va en `--noche`. Titulares en Anton, texto en DM Sans. Movimiento con las curvas de `:root`, y siempre con `prefers-reduced-motion`.
 - Pruebas: `npm test`. Local: `npm run dev`, puerto 3700.

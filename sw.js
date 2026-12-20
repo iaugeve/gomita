@@ -1,6 +1,6 @@
 // Primero la red; si no hay señal o tarda, la última copia. Así el panel y la pizarra abren aunque se caiga el internet.
-const COPIA = 'gomita-2';
-const ARCHIVOS = ['./', 'index.html', 'admin.html', 'css/estilos.css', 'js/admin.js', 'js/animacion.js', 'js/canal.js', 'js/config.js',
+const COPIA = 'gomita-3';
+const ARCHIVOS = ['./', 'index.html', 'admin.html', 'css/estilos.css', 'js/admin.js', 'js/animacion.js', 'js/canal.js', 'js/config.js', 'js/moneda.js',
   'js/publico.js', 'js/torneo.js', 'js/ui.js', 'js/vendor/qrcode.mjs', 'fuentes/anton.woff2', 'fuentes/dm-sans.woff2', 'icono.svg', 'manifest.webmanifest'];
 const ESPERA = 4000;
 

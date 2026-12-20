@@ -22,7 +22,7 @@ Hace falta Node 24. No hay nada que instalar.
 2. Crea el torneo y anota los equipos. Los jugadores son opcionales y se pueden anotar después.
 3. En **Ajustes**, imprime el afiche con el QR. Hazlo desde el sitio publicado, no desde localhost.
 4. Pulsa **Sortear la llave**.
-5. En **Juegos**, pulsa **Empezar** en el primero de la lista: está en el orden recomendado. Elige quién batea primero y lleva el juego con **Out** y **+1**.
+5. En **Juegos**, pulsa **Empezar** en el primero de la lista: está en el orden recomendado. Lanza la moneda para saber quién batea primero (o elígelo a mano) y lleva el juego con **Out** y **+1**.
 6. Al terminar, descarga los CSV y el respaldo en **Reportes**.
 
 Usa un solo teléfono para el panel. Si hace falta cambiar de teléfono, entra con el código en el otro: el torneo se carga solo. No lleves el marcador desde dos a la vez. Si pasa, o si abres un teléfono con datos viejos y anotas algo, el panel avisa que hay dos versiones y te pregunta cuál sigue; la otra se recupera con **Deshacer**.
@@ -47,7 +47,9 @@ Se puede cerrar antes a mano en **Ajustes**.
 
 ## Reglas del juego
 
-Vienen del [reglamento base de la liga Pelotica de Goma](https://peloticadegoma.com/reglas): 5 innings, 3 outs, corredor en segunda si hay extra inning y La Parecita si sigue el empate. El nocaut es por 13 carreras. Todo se ajusta al crear el torneo. El inning de oro (carreras dobles en el último) viene apagado.
+Vienen del [reglamento base de la liga Pelotica de Goma](https://peloticadegoma.com/reglas): 5 innings, 3 outs, corredor en segunda si hay extra inning y La Parecita si sigue el empate. El nocaut es por 13 carreras. Todo se ajusta al crear el torneo. El inning de oro (carreras dobles en el último) viene apagado. Cada equipo juega con 4 en la cancha y quién batea primero lo decide la moneda: cara es el primer equipo del juego y sello el segundo.
+
+Las normas que decidan los árbitros se escriben en **Ajustes**, una por línea, y el público las ve enseguida en «Así se juega». No hace falta volver a publicar el sitio.
 
 ## Cómo llega en vivo sin base de datos
 
@@ -82,7 +84,7 @@ Cambiar el código crea un canal nuevo. Hazlo antes del torneo, no durante, y vu
 | `js/torneo.js` | Motor: llave, partidos, inscripción tardía y reportes |
 | `js/canal.js` | Firma y conexión en vivo |
 | `js/publico.js`, `js/admin.js` | Las dos vistas |
-| `js/ui.js`, `js/animacion.js` | Pizarra, llave, la pelota y las jugadas |
+| `js/ui.js`, `js/animacion.js`, `js/moneda.js` | Pizarra, llave, la pelota, las jugadas y la moneda |
 | `sw.js` | Guarda una copia para abrir sin señal |
 
 Fuentes Anton y DM Sans (licencia SIL OFL) y `js/vendor/qrcode.mjs` de Kazuhiko Arase (licencia MIT), incluidas en el repositorio.

@@ -1,1 +1,1 @@
-{ "name": "La Gomita en vivo", "short_name": "La Gomita", "lang": "es-VE", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#3b0616", "theme_color": "#3b0616", "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Gomita en vivo", "short_name": "Gomita", "lang": "es-VE", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#3b0616", "theme_color": "#3b0616", "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }] }
