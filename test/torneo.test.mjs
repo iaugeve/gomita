@@ -286,3 +286,24 @@ test('un respaldo dañado se rechaza en vez de colgar el panel', () => {
   const sinSeq = structuredClone(bueno); delete sinSeq.seq;
   assert.equal(T.validar(sinSeq).seq, bueno.seq);
 });
+
+test('las normas y los jugadores se guardan limpios, y un torneo de antes sigue sirviendo', () => {
+  let e = torneo(4);
+  assert.equal(e.reglas.jugadores, 4);
+  e = T.ajustarTorneo(e, { normas: ' Una   base \n\n Dos ', reglas: { jugadores: 5 } });
+  assert.deepEqual([e.normas, e.reglas.jugadores], [['Una base', 'Dos'], 5]);
+  assert.deepEqual(T.ajustarTorneo(e, { nombre: 'Otro' }).normas, e.normas);
+  assert.throws(() => T.ajustarTorneo(e, { normas: 'x\n'.repeat(31) }), /caben 30/);
+  assert.throws(() => T.ajustarTorneo(e, { normas: `a\n${'x'.repeat(401)}` }), /norma 2/);
+  const viejo = structuredClone(e);
+  delete viejo.normas; delete viejo.reglas.jugadores;
+  const v = T.validar(viejo);
+  assert.deepEqual([v.normas, v.reglas.jugadores], [[], 4]);
+  assert.deepEqual(T.ajustarTorneo(viejo, { reglas: { nocaut: 10 } }).reglas.jugadores, 4);
+});
+
+test('el juego recuerda si la moneda decidió quién batea', () => {
+  const e = torneo(2);
+  assert.equal(T.iniciar(e, e.raiz, 'b', { moneda: true }).partidos[e.raiz].moneda, true);
+  assert.equal(T.iniciar(e, e.raiz, 'b').partidos[e.raiz].moneda, false);
+});
